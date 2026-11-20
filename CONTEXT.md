@@ -20,7 +20,7 @@ The words Kenna's product, code, and docs use. Use these terms and avoid the lis
 
 **Conversation check**: the open question "did you talk?" after the User starts a call from Kenna. A Person has at most one open at a time. _Avoid_: call attempt.
 
-**Conversation note**: an optional note about one Conversation. Later notes never overwrite it. _Avoid_: summary.
+**Conversation note**: an optional note about one Conversation. Later notes never overwrite it, and the User may correct it. _Avoid_: summary.
 
 **Prior context**: what the User wants to remember before the next Conversation with a Person. It's editable and belongs to the Person. AI may propose changes, and the User approves them. _Avoid_: generated summary.
 

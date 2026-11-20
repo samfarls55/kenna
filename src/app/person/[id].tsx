@@ -1,0 +1,93 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { Photo } from '@/components/photo';
+import { callName, dayDate, dueText, metaLine, shortDate, standing } from '@/domain/people';
+import { useStore } from '@/store';
+import { useCall } from '@/use-call';
+
+export default function PersonScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { people, conversations, today, snooze } = useStore();
+  const call = useCall();
+
+  const person = people.find((p) => p.id === id);
+  if (!person) {
+    return (
+      <View style={styles.content}>
+        <Text>This person is no longer in Kenna.</Text>
+        <Button label="Back to Today" onPress={() => router.dismissTo('/')} />
+      </View>
+    );
+  }
+
+  const s = standing(person, conversations, today);
+  const name = callName(person.name);
+  const logConversation = () => router.push({ pathname: '/check/[id]', params: { id: person.id, log: '1' } });
+  const history = conversations
+    .filter((c) => c.personId === person.id)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <Text accessibilityRole="header">{person.name}</Text>
+      <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
+      <Photo source={person.photo} size={76} />
+      <Text>{metaLine(person, s.last)}</Text>
+      <Pressable
+        onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: person.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={person.priorContext ? `Prior context: ${person.priorContext}` : undefined}
+        accessibilityHint="Opens a sheet to edit what to remember next time"
+        style={styles.row}>
+        <Text>{person.priorContext || 'Add what to remember next time'}</Text>
+      </Pressable>
+
+      {person.phone ? (
+        <Button
+          label={`Call ${name}`}
+          accessibilityHint="Touch and hold for FaceTime"
+          onPress={() => call(person)}
+          onLongPress={() => router.push({ pathname: '/call/[id]', params: { id: person.id } })}
+        />
+      ) : (
+        <Button
+          label="Add number"
+          accessibilityLabel={`Add a number for ${name}`}
+          onPress={() => router.push({ pathname: '/number/[id]', params: { id: person.id } })}
+        />
+      )}
+      <Button
+        label="Log a Conversation"
+        accessibilityHint="Records a Conversation from today, such as a call they started"
+        onPress={logConversation}
+      />
+      {s.snoozed ? (
+        <Button label="End snooze" onPress={() => snooze(person.id, undefined)} />
+      ) : s.daysOver >= 0 ? (
+        <Button label="Snooze" accessibilityLabel={`Snooze ${name}`} onPress={() => router.push(`/snooze/${person.id}`)} />
+      ) : null}
+
+      <Text accessibilityRole="header">Conversations</Text>
+      {history.length === 0 && <Text>No Conversations yet</Text>}
+      {history.map((c) => (
+        <Pressable
+          key={c.id}
+          onPress={() => router.push(`/conversation/${c.id}`)}
+          accessibilityRole="button"
+          accessibilityHint="Opens a sheet to edit or delete"
+          style={styles.row}>
+          <Text>
+            {shortDate(c.date)} · {c.note || 'Talked'}
+          </Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12 },
+  row: { minHeight: 44, justifyContent: 'center' },
+});
