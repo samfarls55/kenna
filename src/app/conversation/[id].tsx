@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
 import { callName, dayDate } from '@/domain/people';
 import { useStore } from '@/store';
 
@@ -39,7 +41,7 @@ export default function ConversationSheet() {
       <Text accessibilityRole="header">
         {name} · {dayDate(conversation.date)}
       </Text>
-      <TextInput
+      <TextField
         value={note}
         onChangeText={setNote}
         multiline

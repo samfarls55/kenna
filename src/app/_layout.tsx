@@ -1,10 +1,47 @@
-import { router, Stack } from 'expo-router';
+import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold } from '@expo-google-fonts/onest';
+import { YoungSerif_400Regular } from '@expo-google-fonts/young-serif';
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { UndoBar } from '@/components/undo-bar';
 import { StoreProvider, useStore } from '@/store';
+import { fonts, palettes } from '@/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+const navFonts = {
+  regular: { fontFamily: fonts.body, fontWeight: 'normal' },
+  medium: { fontFamily: fonts.medium, fontWeight: 'normal' },
+  bold: { fontFamily: fonts.semiBold, fontWeight: 'normal' },
+  heavy: { fontFamily: fonts.semiBold, fontWeight: 'normal' },
+} as const;
+
+const navThemes = Object.fromEntries(
+  (['light', 'dark'] as const).map((scheme) => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    const c = palettes[scheme];
+    return [
+      scheme,
+      {
+        ...base,
+        fonts: navFonts,
+        colors: {
+          ...base.colors,
+          primary: c.accent,
+          background: c.background,
+          card: c.background,
+          text: c.text,
+          border: c.quiet,
+          notification: c.accent,
+        },
+      },
+    ];
+  }),
+) as Record<'light' | 'dark', typeof DefaultTheme>;
 
 // After a call started from Kenna, ask once whether the Conversation happened.
 // Only a real trip out of the app counts, so cancelling the iOS call prompt
@@ -38,23 +75,34 @@ function CheckWatcher() {
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
 
 export default function RootLayout() {
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const [loaded] = useFonts({ YoungSerif_400Regular, Onest_400Regular, Onest_500Medium, Onest_600SemiBold });
+
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync();
+  }, [loaded]);
+
+  // Hold the splash screen until the brand fonts are ready, so no text flashes in the system font.
+  if (!loaded) return null;
+
   return (
-    <StoreProvider>
-      {/* Screens use the default light navigation colors until the new design lands. */}
-      <StatusBar style="dark" />
-      <CheckWatcher />
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Kenna' }} />
-        <Stack.Screen name="person/[id]" options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="check/[id]" options={{ ...sheet, sheetAllowedDetents: [0.5, 0.92] }} />
-        <Stack.Screen name="snooze/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
-        <Stack.Screen name="conversation/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />
-        <Stack.Screen name="prior-context/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />
-        <Stack.Screen name="call/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
-        <Stack.Screen name="number/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
-        <Stack.Screen name="add-people" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
-      </Stack>
-      <UndoBar />
-    </StoreProvider>
+    <ThemeProvider value={navThemes[scheme]}>
+      <StoreProvider>
+        <StatusBar style="auto" />
+        <CheckWatcher />
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Kenna' }} />
+          <Stack.Screen name="person/[id]" options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
+          <Stack.Screen name="check/[id]" options={{ ...sheet, sheetAllowedDetents: [0.5, 0.92] }} />
+          <Stack.Screen name="snooze/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+          <Stack.Screen name="conversation/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />
+          <Stack.Screen name="prior-context/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />
+          <Stack.Screen name="call/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+          <Stack.Screen name="number/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+          <Stack.Screen name="add-people" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+        </Stack>
+        <UndoBar />
+      </StoreProvider>
+    </ThemeProvider>
   );
 }

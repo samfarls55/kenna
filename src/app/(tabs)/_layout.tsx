@@ -1,8 +1,10 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { colors } from '@/theme';
+
 export default function TabsLayout() {
   return (
-    <NativeTabs>
+    <NativeTabs tintColor={colors.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="calendar" />
