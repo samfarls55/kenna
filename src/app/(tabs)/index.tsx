@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CaretRight, ChatsCircle, MoonStars, Notebook, Phone, PhonePlus, PencilSimpleLine, UserPlus, type Icon } from 'phosphor-react-native';
+import { CaretRight, ChatsCircle, MoonStars, Phone, PhonePlus, UserPlus, type Icon } from 'phosphor-react-native';
 import { Pressable, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Photo } from '@/components/photo';
@@ -113,15 +113,15 @@ export default function TodayScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Prior context: ${next.person.priorContext || 'none yet'}`}
-            accessibilityHint="Opens it to edit"
-            onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: next.person.id } })}
+            accessibilityLabel={`Prior context for ${next.person.name}: ${next.person.priorContext || 'nothing yet'}`}
+            accessibilityHint="Opens notes and history"
+            onPress={() => router.push(`/person/${next.person.id}`)}
             style={(s) => [styles.context, pressed(s)]}>
             <View style={styles.contextHead}>
               <Text variant="footnote" style={styles.grow}>
                 Prior context
               </Text>
-              <PencilSimpleLine size={16} color={c.quiet} />
+              <CaretRight size={16} color={c.quiet} />
             </View>
             {next.person.priorContext ? (
               <Text variant="callout" numberOfLines={4}>
@@ -171,13 +171,6 @@ export default function TodayScreen() {
             />
           )}
 
-          <SideAction
-            icon={Notebook}
-            label="Notes and history"
-            accessibilityLabel={`Notes and history for ${next.person.name}`}
-            accessibilityHint="Opens Prior context and Conversations"
-            onPress={() => router.push(`/person/${next.person.id}`)}
-          />
         </View>
       ) : people.length === 0 ? (
         <View style={styles.next}>
