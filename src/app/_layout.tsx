@@ -76,14 +76,17 @@ const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisib
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const [loaded] = useFonts({ YoungSerif_400Regular, Onest_400Regular, Onest_500Medium, Onest_600SemiBold });
-
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
+  const [loaded, fontError] = useFonts({ YoungSerif_400Regular, Onest_400Regular, Onest_500Medium, Onest_600SemiBold });
 
   // Hold the splash screen until the brand fonts are ready, so no text flashes in the system font.
-  if (!loaded) return null;
+  // If they fail, carry on in the system font rather than stay on the splash.
+  const ready = loaded || !!fontError;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
 
   return (
     <ThemeProvider value={navThemes[scheme]}>
