@@ -101,12 +101,12 @@ export default function TodayScreen() {
               <Text variant="largeTitle" accessibilityRole="header">
                 {next.person.name}
               </Text>
-              <View style={styles.pill}>
-                <Text variant="footnote">{next.person.label}</Text>
+              <View style={styles.meta}>
+                <View style={styles.pill}>
+                  <Text variant="footnote">{next.person.label}</Text>
+                </View>
+                <Text variant="callout">{sinceText}</Text>
               </View>
-              <Text variant="callout" style={styles.since}>
-                {sinceText}
-              </Text>
             </View>
             {photoOnToday && <Photo source={next.person.photo} size={72} style={styles.photo} />}
           </View>
@@ -218,10 +218,10 @@ const styles = StyleSheet.create({
   check: { ...card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, padding: spacing.md, backgroundColor: colors.surface },
 
   next: { gap: spacing.md },
-  who: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.sm },
-  since: { marginTop: spacing.sm },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   photo: { borderRadius: radius.full },
-  pill: { alignSelf: 'flex-start', marginTop: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surface },
+  pill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surface },
   context: { ...card, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface },
   main: { ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },
