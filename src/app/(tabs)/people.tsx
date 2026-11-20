@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
 import { dayDate, dueText, upcoming } from '@/domain/people';
 import { useStore } from '@/store';
 

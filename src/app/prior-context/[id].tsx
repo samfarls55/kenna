@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
 import { callName } from '@/domain/people';
 import { useStore } from '@/store';
 
@@ -19,7 +21,7 @@ export default function PriorContextSheet() {
   return (
     <View style={styles.sheet}>
       <Text accessibilityRole="header">Next time with {name}</Text>
-      <TextInput
+      <TextField
         value={context}
         onChangeText={setContext}
         multiline

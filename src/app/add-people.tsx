@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
 import { useStore } from '@/store';
 
 /** Adding People from iPhone Contacts. The import isn't built yet, so the prototype offers sample People. */

@@ -1,9 +1,10 @@
 import { usePathname, useSegments } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
 import { callName, dayDate } from '@/domain/people';
 import { useStore, type Undoable } from '@/store';
 
