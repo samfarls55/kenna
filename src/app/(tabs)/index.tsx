@@ -104,24 +104,11 @@ export default function TodayScreen() {
               <View style={styles.pill}>
                 <Text variant="footnote">{next.person.label}</Text>
               </View>
+              <Text variant="callout" style={styles.since}>
+                {sinceText}
+              </Text>
             </View>
             {photoOnToday && <Photo source={next.person.photo} size={72} style={styles.photo} />}
-          </View>
-
-          <View
-            accessible
-            accessibilityLabel={`${sinceText}. Talk every ${next.person.rhythmDays} days. ${dueText(next.daysOver)}.`}
-            style={styles.rhythm}>
-            <Text variant="callout">{sinceText}</Text>
-            {/* The track is the Rhythm; anything past it is how far overdue. */}
-            <View style={styles.track}>
-              <View style={[styles.onTime, { flex: next.person.rhythmDays }]} />
-              {next.daysOver > 0 && <View style={[styles.over, { flex: next.daysOver }]} />}
-            </View>
-            <View style={styles.trackLabels}>
-              <Text variant="footnote">Every {next.person.rhythmDays} days</Text>
-              <Text variant="footnote">{dueText(next.daysOver)}</Text>
-            </View>
           </View>
 
           {next.person.priorContext ? (
@@ -232,13 +219,9 @@ const styles = StyleSheet.create({
 
   next: { gap: spacing.md },
   who: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.sm },
+  since: { marginTop: spacing.sm },
   photo: { borderRadius: radius.full },
   pill: { alignSelf: 'flex-start', marginTop: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surface },
-  rhythm: { gap: spacing.sm },
-  track: { flexDirection: 'row', gap: 3, height: 6 },
-  onTime: { borderRadius: radius.full, backgroundColor: colors.quiet },
-  over: { borderRadius: radius.full, backgroundColor: colors.text },
-  trackLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   context: { ...card, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface },
   main: { ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },
