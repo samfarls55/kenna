@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
 import { callName } from '@/domain/people';
 import { useStore } from '@/store';
 
@@ -20,7 +22,7 @@ export default function NumberSheet() {
   return (
     <View style={styles.sheet}>
       <Text accessibilityRole="header">Number for {callName(person.name)}</Text>
-      <TextInput
+      <TextField
         value={number}
         onChangeText={setNumber}
         autoFocus

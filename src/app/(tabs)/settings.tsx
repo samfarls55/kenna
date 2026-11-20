@@ -1,6 +1,7 @@
-import { Alert, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
 import { useStore } from '@/store';
 
 export default function SettingsScreen() {

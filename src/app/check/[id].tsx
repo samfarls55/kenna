@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
 import { callName } from '@/domain/people';
 import { useStore } from '@/store';
 
@@ -46,7 +48,7 @@ export default function CheckSheet() {
     <View style={styles.sheet}>
       <Text accessibilityRole="header">What did you talk about?</Text>
       {context !== undefined ? (
-        <TextInput
+        <TextField
           value={context}
           onChangeText={setContext}
           multiline
@@ -67,7 +69,7 @@ export default function CheckSheet() {
       ) : (
         <Button label="Add what to remember next time" onPress={() => setContext('')} />
       )}
-      <TextInput
+      <TextField
         value={note}
         onChangeText={setNote}
         multiline

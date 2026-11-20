@@ -1,4 +1,7 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+
+import { Text } from '@/components/text';
+import { colors } from '@/theme';
 
 type Props = {
   label: string;
@@ -29,6 +32,6 @@ export function Button({ label, onPress, onLongPress, disabled, accessibilityLab
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.quiet, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.4 },
 });

@@ -4,6 +4,7 @@ A personal iPhone CRM focused on memory and simple actions. It's a fresh start t
 
 - Read `PRODUCT.md` for what Kenna is and the product rules already decided.
 - Use the terms in `CONTEXT.md`.
+- Follow `DESIGN.md` for anything visual: colors, type, spacing, icons, and where tokens and shared components live.
 
 ## Stack
 
@@ -22,4 +23,4 @@ Run Expo commands through `npx @expo/agent-cli` (see the `expo-overview` skill i
 
 People and Conversations are in-memory sample data (`src/domain/people.ts`). Real Contacts and on-device storage come next.
 
-The UI is deliberately unstyled pending a new design: plain React Native components, system font, default colors, and only the layout styles needed to use it.
+The design foundations are in place (`src/theme/`, brand fonts, light and dark colors, themed `Text` and `TextField`), but the screens still have their bare layouts. They get designed one screen at a time, starting with Today.

@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Photo } from '@/components/photo';
+import { Text } from '@/components/text';
 import { callName, dayDate, dueText, metaLine, shortDate, standing } from '@/domain/people';
 import { useStore } from '@/store';
 import { useCall } from '@/use-call';

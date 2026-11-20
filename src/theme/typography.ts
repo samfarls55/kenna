@@ -1,0 +1,22 @@
+import type { TextStyle } from 'react-native';
+
+import { colors } from './colors';
+
+// Loaded in src/app/_layout.tsx. One file per weight, so weight is set by family, never fontWeight.
+export const fonts = {
+  display: 'YoungSerif_400Regular',
+  body: 'Onest_400Regular',
+  medium: 'Onest_500Medium',
+  semiBold: 'Onest_600SemiBold',
+} as const;
+
+// Apple's text-style sizes. Young Serif for Person names and titles, Onest for everything else.
+export const type = {
+  largeTitle: { fontFamily: fonts.display, fontSize: 34, color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 28, color: colors.text },
+  headline: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
+  body: { fontFamily: fonts.body, fontSize: 17, color: colors.text },
+  callout: { fontFamily: fonts.medium, fontSize: 16, color: colors.text },
+  subhead: { fontFamily: fonts.body, fontSize: 15, color: colors.secondaryText },
+  footnote: { fontFamily: fonts.medium, fontSize: 13, color: colors.secondaryText },
+} as const satisfies Record<string, TextStyle>;
