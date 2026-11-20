@@ -89,16 +89,18 @@ export default function TodayScreen() {
         <View style={styles.next}>
           <View style={styles.who}>
             <View style={styles.grow}>
+              <Text variant="footnote">
+                {rest.length > 0 ? `Next up · 1 of ${rest.length + 1} due` : 'Next up'}
+              </Text>
               <Text variant="largeTitle" accessibilityRole="header">
                 {next.person.name}
               </Text>
               <Text variant="subhead">
-                {next.person.label} · {dueText(next.daysOver)}
+                {next.person.label} · talk every {next.person.rhythmDays} days
               </Text>
               <Text variant="subhead">
-                {/* No-break spaces keep "every 30 days" and "last talked Oct 2" whole when the line wraps. */}
-                {`every ${next.person.rhythmDays} days`}
-                {next.last && ` · last talked ${shortDate(next.last.date).replace(' ', ' ')}`}
+                {next.last ? `Last talked ${shortDate(next.last.date)} · ` : ''}
+                {dueText(next.daysOver)}
               </Text>
             </View>
             {photoOnToday && <Photo source={next.person.photo} size={72} style={styles.photo} />}
@@ -106,6 +108,7 @@ export default function TodayScreen() {
 
           {next.person.priorContext ? (
             <View style={styles.context}>
+              <Text variant="footnote">Prior context</Text>
               <Text variant="callout" numberOfLines={4}>
                 {next.person.priorContext}
               </Text>
@@ -163,6 +166,7 @@ export default function TodayScreen() {
           <Text variant="title" accessibilityRole="header">
             Add people
           </Text>
+          <Text variant="subhead">Add the people you want to keep up with, and Kenna will show who to call next.</Text>
           <MainAction icon={UserPlus} label="Add from Contacts" onPress={() => router.push('/add-people')} />
         </View>
       ) : (
@@ -211,7 +215,7 @@ const styles = StyleSheet.create({
   next: { gap: spacing.md },
   who: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.sm },
   photo: { borderRadius: radius.full },
-  context: { ...card, padding: spacing.md, backgroundColor: colors.surface },
+  context: { ...card, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface },
   main: { ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },
   sides: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
