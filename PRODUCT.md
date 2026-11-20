@@ -1,0 +1,45 @@
+# Kenna
+
+Kenna is a personal CRM for one iPhone owner. It remembers what you talked about with the people you care about, and it tells you who to reach out to next.
+
+The name comes from *ken*, an old word meaning "to know."
+
+## Who it's for
+
+Sam first: someone with a large personal and professional network who finds it hard to keep up with everyone. Later, anyone who wants help keeping friendships and professional contacts from going quiet.
+
+## What it does
+
+1. **Remembers.** Before a Conversation, the User sees the Prior context and past notes for that Person. Afterward, they dictate or type a note. This memory workflow is the reason to use Kenna over a recurring reminder.
+2. **Says who's next.** Each Person has a Rhythm. People who are due appear in one ordered queue, with one Next up Person at a time.
+3. **Keeps actions simple.** One tap starts a call through iOS. Afterward, Kenna asks whether the Conversation happened. Every screen leads to one obvious next action.
+
+## Product rules
+
+These were decided for the first version of this app (Been Awhile) and still hold. Change one only on purpose.
+
+- **People:** the User picks People from iPhone Contacts. Each Person has exactly one Label. Family, Friends, and Professional are the starting Labels, and the User can add more.
+- **Rhythms:** each Label has a Rhythm in days. A Person follows their Label's Rhythm until the User sets one just for them.
+- **Recommendations:** a Person is due on their last Conversation date plus their Rhythm. Recommendations are ordered by days overdue. There is no hidden priority score. Snooze hides a Person until a chosen date without changing their Rhythm.
+- **Conversations:** calls start through iOS (phone, FaceTime Audio, or FaceTime Video). After a call started from Kenna, the User confirms whether a Conversation happened. Failed attempts are not kept.
+- **Capture:** saving a Conversation never requires a note. Dictation is the preferred way to capture a note. Notes are historical and never overwritten.
+- **AI:** on-device Apple models only. AI cleans up the note automatically on save. If cleanup fails, the original note is saved unchanged. AI may propose Follow-ups, Prior-context changes, birthdays, and other important dates. The User approves each proposal.
+- **System handoffs:** confirmed birthdays go to iPhone Contacts and other dates go to Apple Calendar. Kenna keeps no copy of either.
+- **Notifications:** one grouped alert when People are due, a Sunday summary, and one grouped alert for due Follow-ups.
+- **Privacy:** all data stays on the phone, in iOS-protected storage. No account, no backend, and no telemetry. Device backup and JSON export are allowed.
+- **Photos:** show the contact's photo when there is one. With no photo, show nothing. No initials or placeholder portraits.
+
+## Out of scope for the first release
+
+Android, web, accounts, shared or team use. Texts, email, social media, and in-person meetings as tracked Conversation types.
+
+## Open questions
+
+- A dedicated dictation button in the app, or the keyboard's dictation?
+- Should capture offer two or three guiding questions instead of one blank note?
+- How do we measure success, telling real contact apart from reminders the User dismissed?
+- What should Kenna look and feel like? The old design was dropped. The references so far are Kin and Wispr Flow's iOS app, using restrained iOS Liquid Glass.
+
+## Stack
+
+Expo on iOS, starting fresh. Nothing carries over from Been Awhile's code or infrastructure.
