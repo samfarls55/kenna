@@ -143,7 +143,7 @@ export default function TodayScreen() {
             {next.person.phone ? (
               <MainAction
                 icon={Phone}
-                label={`Call ${callName(next.person.name)}`}
+                label={`Call ${next.person.name.split(" ")[0]}`}
                 accessibilityHint="Touch and hold for FaceTime"
                 accessibilityActions={[{ name: 'longpress' }]}
                 onAccessibilityAction={(e) =>
