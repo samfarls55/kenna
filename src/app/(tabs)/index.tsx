@@ -133,6 +133,13 @@ export default function TodayScreen() {
           </Pressable>
 
           <View style={styles.actions}>
+            <SideAction
+              icon={MoonStars}
+              label="Snooze"
+              accessibilityLabel={`Snooze ${callName(next.person.name)}`}
+              onPress={() => router.push(`/snooze/${next.person.id}`)}
+              style={styles.snooze}
+            />
             {next.person.phone ? (
               <MainAction
                 icon={Phone}
@@ -154,13 +161,6 @@ export default function TodayScreen() {
                 onPress={() => router.push({ pathname: '/number/[id]', params: { id: next.person.id } })}
               />
             )}
-            <SideAction
-              icon={MoonStars}
-              label="Snooze"
-              accessibilityLabel={`Snooze ${callName(next.person.name)}`}
-              onPress={() => router.push(`/snooze/${next.person.id}`)}
-              style={styles.snooze}
-            />
           </View>
 
           {!next.person.phone && (
