@@ -12,10 +12,10 @@ import { useCall } from '@/use-call';
 const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed;
 
 /** The screen's one accent element: Call, Add number, or Add from Contacts. */
-function MainAction({ icon: Glyph, label, style, ...props }: Omit<PressableProps, 'style'> & { icon: Icon; label: string; style?: StyleProp<ViewStyle> }) {
+function MainAction({ icon: Glyph, label, ...props }: PressableProps & { icon: Icon; label: string }) {
   const c = useColors();
   return (
-    <Pressable accessibilityRole="button" style={(s) => [styles.main, pressed(s), style]} {...props}>
+    <Pressable accessibilityRole="button" style={(s) => [styles.main, pressed(s)]} {...props}>
       <Glyph size={24} weight="duotone" color={c.onAccent} />
       <Text variant="headline" style={styles.onAccent}>
         {label}
@@ -143,7 +143,7 @@ export default function TodayScreen() {
             {next.person.phone ? (
               <MainAction
                 icon={Phone}
-                label={`Call ${next.person.name.split(" ")[0]}`}
+                label={`Call ${next.person.name.split(' ')[0]}`}
                 accessibilityHint="Touch and hold for FaceTime"
                 accessibilityActions={[{ name: 'longpress' }]}
                 onAccessibilityAction={(e) =>
