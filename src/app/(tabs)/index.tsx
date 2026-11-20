@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type PressableProps } from 're
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
-import { callName, dueText, shortDate, queue, upcoming, type Standing } from '@/domain/people';
+import { callName, daysBetween, dueText, shortDate, queue, upcoming, type Standing } from '@/domain/people';
 import { useStore } from '@/store';
 import { colors, radius, spacing, useColors } from '@/theme';
 import { useCall } from '@/use-call';
@@ -43,6 +43,12 @@ export default function TodayScreen() {
   const waiting = next ? [] : upcoming(people, conversations, today).filter((s) => !s.snoozed);
   const comingUp = waiting.slice(0, 3);
   const checking = openCheck ? people.find((p) => p.id === openCheck) : undefined;
+  const since = next ? daysBetween(next.last?.date ?? next.person.addedOn, today) : 0;
+  const sinceText = !next
+    ? ''
+    : next.last
+      ? `${since} ${since === 1 ? 'day' : 'days'} since you talked`
+      : `Added ${shortDate(next.person.addedOn)} · no Conversations yet`;
   const snoozedCount = people.filter((p) => p.snoozedUntil !== undefined && p.snoozedUntil > today).length;
 
   const list = (title: string, standings: Standing[]) => (
@@ -95,15 +101,27 @@ export default function TodayScreen() {
               <Text variant="largeTitle" accessibilityRole="header">
                 {next.person.name}
               </Text>
-              <Text variant="subhead">
-                {next.person.label} · talk every {next.person.rhythmDays} days
-              </Text>
-              <Text variant="subhead">
-                {next.last ? `Last talked ${shortDate(next.last.date)} · ` : ''}
-                {dueText(next.daysOver)}
-              </Text>
+              <View style={styles.pill}>
+                <Text variant="footnote">{next.person.label}</Text>
+              </View>
             </View>
             {photoOnToday && <Photo source={next.person.photo} size={72} style={styles.photo} />}
+          </View>
+
+          <View
+            accessible
+            accessibilityLabel={`${sinceText}. Talk every ${next.person.rhythmDays} days. ${dueText(next.daysOver)}.`}
+            style={styles.rhythm}>
+            <Text variant="callout">{sinceText}</Text>
+            {/* The track is the Rhythm; anything past it is how far overdue. */}
+            <View style={styles.track}>
+              <View style={[styles.onTime, { flex: next.person.rhythmDays }]} />
+              {next.daysOver > 0 && <View style={[styles.over, { flex: next.daysOver }]} />}
+            </View>
+            <View style={styles.trackLabels}>
+              <Text variant="footnote">Every {next.person.rhythmDays} days</Text>
+              <Text variant="footnote">{dueText(next.daysOver)}</Text>
+            </View>
           </View>
 
           {next.person.priorContext ? (
@@ -215,6 +233,12 @@ const styles = StyleSheet.create({
   next: { gap: spacing.md },
   who: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.sm },
   photo: { borderRadius: radius.full },
+  pill: { alignSelf: 'flex-start', marginTop: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surface },
+  rhythm: { gap: spacing.sm },
+  track: { flexDirection: 'row', gap: 3, height: 6 },
+  onTime: { borderRadius: radius.full, backgroundColor: colors.quiet },
+  over: { borderRadius: radius.full, backgroundColor: colors.text },
+  trackLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   context: { ...card, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface },
   main: { ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },
