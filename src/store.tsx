@@ -1,0 +1,132 @@
+import { createContext, use, useState, type ReactNode } from 'react';
+
+import { isoDay, samplePeople, type Conversation, type Person } from '@/domain/people';
+
+type State = {
+  today: string;
+  people: Person[];
+  conversations: Conversation[];
+  openCheck?: string; // person id with an unanswered "Did you talk?"
+  photoOnToday: boolean;
+  undoable?: Undoable; // the last Save or Snooze, while it can be undone
+};
+
+/** A Save or Snooze that can still be taken back, with what it changed on the Person. */
+export type Undoable = (
+  | { kind: 'saved'; personId: string; conversationId: string }
+  | { kind: 'snoozed'; personId: string; until: string }
+) & { prev: { snoozedUntil?: string; openCheck?: string } };
+
+type Store = State & {
+  refreshToday: () => void;
+  startCheck: (personId: string) => void;
+  clearCheck: () => void;
+  /** Records today's Conversation the moment the User says they talked; returns its id so the note can follow. */
+  confirmConversation: (personId: string) => string;
+  undo: () => void;
+  dismissUndo: () => void;
+  editConversation: (id: string, note: string) => void;
+  deleteConversation: (id: string) => void;
+  editPriorContext: (personId: string, priorContext: string) => void;
+  setPhone: (personId: string, phone: string) => void;
+  snooze: (personId: string, until: string | undefined) => void;
+  setPhotoOnToday: (on: boolean) => void;
+  resetSample: () => void;
+  startEmpty: () => void;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+function initial(): State {
+  const today = isoDay(new Date());
+  return { today, ...samplePeople(today), photoOnToday: true };
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState(initial);
+
+  const store: Store = {
+    ...state,
+    refreshToday: () =>
+      setState((s) => {
+        const today = isoDay(new Date());
+        return today === s.today ? s : { ...s, today };
+      }),
+    startCheck: (personId) => setState((s) => ({ ...s, openCheck: personId })),
+    clearCheck: () => setState((s) => ({ ...s, openCheck: undefined })),
+    confirmConversation: (personId) => {
+      const id = `c${Date.now()}`;
+      setState((s) => {
+        const saved = { id, personId, date: s.today, note: '' };
+        const person = s.people.find((p) => p.id === personId);
+        return {
+          ...s,
+          // A logged Conversation answers only this Person's open check.
+          openCheck: s.openCheck === personId ? undefined : s.openCheck,
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } },
+          // Talking ends a Snooze.
+          people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
+          conversations: [...s.conversations, saved],
+        };
+      });
+      return id;
+    },
+    // Puts the Person back as they were: a Snooze lifts (or the old one returns), an answered check reopens.
+    undo: () =>
+      setState((s) => {
+        const u = s.undoable;
+        if (!u) return s;
+        return {
+          ...s,
+          undoable: undefined,
+          openCheck: u.prev.openCheck,
+          people: s.people.map((p) => (p.id === u.personId ? { ...p, snoozedUntil: u.prev.snoozedUntil } : p)),
+          conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
+        };
+      }),
+    dismissUndo: () => setState((s) => ({ ...s, undoable: undefined })),
+    editConversation: (id, note) =>
+      setState((s) => ({
+        ...s,
+        conversations: s.conversations.map((c) => (c.id === id ? { ...c, note: note.trim() } : c)),
+      })),
+    deleteConversation: (id) =>
+      setState((s) => ({
+        ...s,
+        undoable: s.undoable?.kind === 'saved' && s.undoable.conversationId === id ? undefined : s.undoable,
+        conversations: s.conversations.filter((c) => c.id !== id),
+      })),
+    editPriorContext: (personId, priorContext) =>
+      setState((s) => ({
+        ...s,
+        people: s.people.map((p) => (p.id === personId ? { ...p, priorContext: priorContext.trim() } : p)),
+      })),
+    setPhone: (personId, phone) =>
+      setState((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, phone } : p)) })),
+    snooze: (personId, until) =>
+      setState((s) => {
+        const person = s.people.find((p) => p.id === personId);
+        return {
+          ...s,
+          // Snoozing answers the open check: the call didn't land, try again later.
+          openCheck: until && s.openCheck === personId ? undefined : s.openCheck,
+          // Ending a Snooze is its own undo, so only a new Snooze offers one.
+          undoable: until
+            ? { kind: 'snoozed', personId, until, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } }
+            : s.undoable,
+          people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: until } : p)),
+        };
+      }),
+    setPhotoOnToday: (on) => setState((s) => ({ ...s, photoOnToday: on })),
+    resetSample: () => setState((s) => ({ ...initial(), photoOnToday: s.photoOnToday })),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], photoOnToday: s.photoOnToday })),
+  };
+
+  return <StoreContext value={store}>{children}</StoreContext>;
+}
+
+export function useStore(): Store {
+  const store = use(StoreContext);
+  if (!store) throw new Error('useStore must be used inside StoreProvider');
+  return store;
+}

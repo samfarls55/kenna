@@ -1,7 +1,5 @@
 # Kenna
 
-<!-- impeccable:product-schema 1 -->
-
 Kenna is a personal CRM for one iPhone owner. It remembers what you talked about with the people you care about, and it tells you who to reach out to next.
 
 The name comes from *ken*, an old word meaning "to know."
@@ -44,7 +42,7 @@ These rules were decided for the first version of this app (Been Awhile) and sti
 - **Rhythms:** each Label has a Rhythm in days. A Person follows their Label's Rhythm until the User sets one just for them.
 - **Recommendations:** a Person is due on their last Conversation date plus their Rhythm. Recommendations are ordered by days overdue. There is no hidden priority score. Snooze hides a Person until a chosen date without changing their Rhythm.
 - **Conversations:** calls start through iOS (phone, FaceTime Audio, or FaceTime Video). After a call started from Kenna, the User confirms whether a Conversation happened. Failed attempts are not kept.
-- **Capture:** saving a Conversation never requires a note. Dictation is the preferred way to capture a note. Notes are historical and never overwritten.
+- **Capture:** saving a Conversation never requires a note. Dictation is the preferred way to capture a note. Later notes never overwrite earlier ones, and the User may correct their own note.
 - **AI:** on-device Apple models only. AI cleans up the note automatically on save. If cleanup fails, the original note is saved unchanged. AI may propose Follow-ups, Prior-context changes, birthdays, and other important dates. The User approves each proposal.
 - **System handoffs:** confirmed birthdays go to iPhone Contacts and other dates go to Apple Calendar. Kenna keeps no copy of either.
 - **Notifications:** one grouped alert when People are due, a Sunday summary, and one grouped alert for due Follow-ups.
@@ -61,7 +59,6 @@ These rules were decided for the first version of this app (Been Awhile) and sti
 ## Brand Commitments
 
 - Name: Kenna. Use the terms in `CONTEXT.md`.
-- Kenna should feel like a sharp personal tool: fast, precise, quietly confident. It should feel at home on iOS, not generic.
 
 ## Evidence on Hand
 
