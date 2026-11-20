@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { CaretRight, MoonStars, Notebook, Phone, PhonePlus, UserPlus, type Icon } from 'phosphor-react-native';
-import { Pressable, ScrollView, StyleSheet, View, type PressableProps } from 'react-native';
+import { CaretRight, ChatsCircle, MoonStars, Notebook, Phone, PhonePlus, PencilSimpleLine, UserPlus, type Icon } from 'phosphor-react-native';
+import { Pressable, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
@@ -12,10 +12,10 @@ import { useCall } from '@/use-call';
 const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed;
 
 /** The screen's one accent element: Call, Add number, or Add from Contacts. */
-function MainAction({ icon: Glyph, label, ...props }: PressableProps & { icon: Icon; label: string }) {
+function MainAction({ icon: Glyph, label, style, ...props }: Omit<PressableProps, 'style'> & { icon: Icon; label: string; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <Pressable accessibilityRole="button" style={(s) => [styles.main, pressed(s)]} {...props}>
+    <Pressable accessibilityRole="button" style={(s) => [styles.main, pressed(s), style]} {...props}>
       <Glyph size={24} weight="duotone" color={c.onAccent} />
       <Text variant="headline" style={styles.onAccent}>
         {label}
@@ -24,10 +24,10 @@ function MainAction({ icon: Glyph, label, ...props }: PressableProps & { icon: I
   );
 }
 
-function SideAction({ icon: Glyph, label, ...props }: PressableProps & { icon: Icon; label: string }) {
+function SideAction({ icon: Glyph, label, style, ...props }: Omit<PressableProps, 'style'> & { icon: Icon; label: string; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <Pressable accessibilityRole="button" style={(s) => [styles.side, pressed(s)]} {...props}>
+    <Pressable accessibilityRole="button" style={(s) => [styles.side, pressed(s), style]} {...props}>
       <Glyph size={20} color={c.text} />
       <Text variant="headline">{label}</Text>
     </Pressable>
@@ -111,60 +111,73 @@ export default function TodayScreen() {
             {photoOnToday && <Photo source={next.person.photo} size={72} style={styles.photo} />}
           </View>
 
-          {next.person.priorContext ? (
-            <View style={styles.context}>
-              <Text variant="footnote">Prior context</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Prior context: ${next.person.priorContext || 'none yet'}`}
+            accessibilityHint="Opens it to edit"
+            onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: next.person.id } })}
+            style={(s) => [styles.context, pressed(s)]}>
+            <View style={styles.contextHead}>
+              <Text variant="footnote" style={styles.grow}>
+                Prior context
+              </Text>
+              <PencilSimpleLine size={16} color={c.quiet} />
+            </View>
+            {next.person.priorContext ? (
               <Text variant="callout" numberOfLines={4}>
                 {next.person.priorContext}
               </Text>
-            </View>
-          ) : null}
+            ) : (
+              <Text variant="subhead">Nothing yet</Text>
+            )}
+          </Pressable>
 
-          {next.person.phone ? (
-            <MainAction
-              icon={Phone}
-              label={`Call ${callName(next.person.name)}`}
-              accessibilityHint="Touch and hold for FaceTime"
-              accessibilityActions={[{ name: 'longpress' }]}
-              onAccessibilityAction={(e) =>
-                e.nativeEvent.actionName === 'longpress' &&
-                router.push({ pathname: '/call/[id]', params: { id: next.person.id } })
-              }
-              onPress={() => call(next.person)}
-              onLongPress={() => router.push({ pathname: '/call/[id]', params: { id: next.person.id } })}
-            />
-          ) : (
-            <>
+          <View style={styles.actions}>
+            {next.person.phone ? (
+              <MainAction
+                icon={Phone}
+                label={`Call ${callName(next.person.name)}`}
+                accessibilityHint="Touch and hold for FaceTime"
+                accessibilityActions={[{ name: 'longpress' }]}
+                onAccessibilityAction={(e) =>
+                  e.nativeEvent.actionName === 'longpress' &&
+                  router.push({ pathname: '/call/[id]', params: { id: next.person.id } })
+                }
+                onPress={() => call(next.person)}
+                onLongPress={() => router.push({ pathname: '/call/[id]', params: { id: next.person.id } })}
+              />
+            ) : (
               <MainAction
                 icon={PhonePlus}
                 label="Add number"
                 accessibilityLabel={`Add a number for ${callName(next.person.name)}`}
                 onPress={() => router.push({ pathname: '/number/[id]', params: { id: next.person.id } })}
               />
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/check/[id]', params: { id: next.person.id, log: '1' } })}
-                style={(s) => [styles.side, pressed(s)]}>
-                <Text variant="headline">Log a Conversation</Text>
-              </Pressable>
-            </>
-          )}
-
-          <View style={styles.sides}>
-            <SideAction
-              icon={Notebook}
-              label="Notes"
-              accessibilityLabel={`Notes and history for ${next.person.name}`}
-              accessibilityHint="Opens Prior context and Conversations"
-              onPress={() => router.push(`/person/${next.person.id}`)}
-            />
+            )}
             <SideAction
               icon={MoonStars}
               label="Snooze"
               accessibilityLabel={`Snooze ${callName(next.person.name)}`}
               onPress={() => router.push(`/snooze/${next.person.id}`)}
+              style={styles.snooze}
             />
           </View>
+
+          {!next.person.phone && (
+            <SideAction
+              icon={ChatsCircle}
+              label="Log a Conversation"
+              onPress={() => router.push({ pathname: '/check/[id]', params: { id: next.person.id, log: '1' } })}
+            />
+          )}
+
+          <SideAction
+            icon={Notebook}
+            label="Notes and history"
+            accessibilityLabel={`Notes and history for ${next.person.name}`}
+            accessibilityHint="Opens Prior context and Conversations"
+            onPress={() => router.push(`/person/${next.person.id}`)}
+          />
         </View>
       ) : people.length === 0 ? (
         <View style={styles.next}>
@@ -223,9 +236,11 @@ const styles = StyleSheet.create({
   photo: { borderRadius: radius.full },
   pill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surface },
   context: { ...card, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface },
-  main: { ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
+  main: { ...card, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },
-  sides: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  snooze: { flexGrow: 0 },
+  contextHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   side: { ...card, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.surface },
 
   clear: { gap: spacing.xs },
