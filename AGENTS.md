@@ -23,4 +23,4 @@ Run Expo commands through `npx @expo/agent-cli` (see the `expo-overview` skill i
 
 People and Conversations are in-memory sample data (`src/domain/people.ts`). Real Contacts and on-device storage come next.
 
-The design foundations are in place (`src/theme/`, brand fonts, light and dark colors, themed `Text` and `TextField`), but the screens still have their bare layouts. They get designed one screen at a time, starting with Today.
+The design foundations are in place (`src/theme/`, brand fonts, light and dark colors, themed `Text` and `TextField`), and Today is designed. The other screens and the sheets still have their bare layouts and get designed one at a time.
