@@ -20,16 +20,16 @@ function lastTalked(s: Standing): string {
 }
 
 /** Small pill: icon and label side by side. */
-function Pill({ icon: Glyph, label, onPress, main }: { icon: Icon; label: string; onPress: () => void; main?: boolean }) {
+function Pill({ icon: Glyph, label, onPress, main, ghost }: { icon: Icon; label: string; onPress: () => void; main?: boolean; ghost?: boolean }) {
   const c = useColors();
   const ink = main ? c.onAccent : c.text;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.pill, main && styles.pillMain, pressed && styles.pressed]}>
-      <Glyph size={18} weight={main ? 'duotone' : 'regular'} color={ink} />
-      <Text variant="footnote" style={{ color: ink }}>
+      style={({ pressed }) => [styles.pill, main && styles.pillMain, ghost && styles.pillGhost, pressed && styles.pressed]}>
+      <Glyph size={ghost ? 18 : 20} weight={main ? 'duotone' : 'regular'} color={ink} />
+      <Text variant={ghost ? 'footnote' : 'headline'} style={[{ color: ghost ? c.secondaryText : ink }, !ghost && styles.pillLabel]}>
         {label}
       </Text>
     </Pressable>
@@ -71,9 +71,9 @@ export function VariantA8({ row }: { row: boolean }) {
           ) : null}
           {!faded && (
             <View style={styles.pills}>
-              <Pill icon={p.phone ? Phone : PhonePlus} label={p.phone ? 'Call' : 'Add number'} main={first} onPress={() => f.reach(p)} />
-              <Pill icon={NotePencil} label="Notes" onPress={() => f.open(p)} />
-              <Pill icon={MoonStars} label="Snooze" onPress={() => f.snooze(p)} />
+              <Pill icon={p.phone ? Phone : PhonePlus} label={p.phone ? `Call ${firstName(p.name)}` : 'Add number'} main={first} onPress={() => f.reach(p)} />
+              <Pill icon={NotePencil} label="Notes" ghost onPress={() => f.open(p)} />
+              <Pill icon={MoonStars} label="Snooze" ghost onPress={() => f.snooze(p)} />
             </View>
           )}
         </View>
@@ -141,7 +141,9 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   num: { width: 22, fontSize: 22, color: colors.secondaryText },
   indent: { gap: spacing.sm, paddingLeft: 22 + spacing.sm },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: radius.full, backgroundColor: colors.surface },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surface },
   pillMain: { backgroundColor: colors.accent },
+  pillGhost: { height: 40, paddingHorizontal: spacing.xs, backgroundColor: 'transparent' },
+  pillLabel: { fontSize: 15 },
 });
