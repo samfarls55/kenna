@@ -144,7 +144,9 @@ export function samplePeople(today: string): { people: Person[]; conversations: 
       rhythmDays: 30,
       phone: '+14125550101',
       photo: require('../../assets/sample/maya.jpg'),
-      priorContext: "Started the new job at Duolingo. Her dad's surgery was Oct 20, ask how recovery's going.",
+      // PROTOTYPE: deliberately long to test the line cap on Today.
+      priorContext:
+        "Started the new job at Duolingo in October on the learning science team, and she's still figuring out whether she likes the hybrid schedule. Her dad's knee surgery was Oct 20; ask how recovery is going and whether her mom needs help driving him to PT. She's thinking about adopting a dog in the spring, probably a rescue greyhound. Wants a Pittsburgh food rec for when her college roommate visits in January. Still owes you the Lisbon photos. Her birthday is coming up in late December and she mentioned wanting a quiet dinner rather than a party.",
       addedOn: ago(200),
     },
     {
@@ -163,7 +165,9 @@ export function samplePeople(today: string): { people: Person[]; conversations: 
       rhythmDays: 60,
       phone: '+14125550103',
       photo: require('../../assets/sample/jordan.jpg'),
-      priorContext: 'Introduced you to the data platform team. Follow up on the Q1 analytics role.',
+      // PROTOTYPE: deliberately long to test the line cap on Today.
+      priorContext:
+        'Introduced you to the data platform team, especially Priya on infrastructure. Follow up on the Q1 analytics role and whether the hiring manager changed. He is moving to Chicago in March and asked for neighborhood advice. Two kids now, the youngest started kindergarten. Mentioned he might start a small consulting practice next year and could use a sounding board.',
       addedOn: ago(200),
     },
     {

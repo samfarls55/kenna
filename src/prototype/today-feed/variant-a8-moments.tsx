@@ -65,15 +65,15 @@ export function VariantA8({ row }: { row: boolean }) {
         </Pressable>
         <View style={styles.indent}>
           {p.priorContext ? (
-            <Text variant="callout" numberOfLines={first ? undefined : 3}>
+            <Text variant="callout" numberOfLines={first ? 5 : 3}>
               {p.priorContext}
             </Text>
           ) : null}
           {!faded && (
             <View style={styles.pills}>
               <Pill icon={p.phone ? Phone : PhonePlus} label={p.phone ? `Call ${firstName(p.name)}` : 'Add number'} main={first} onPress={() => f.reach(p)} />
-              <Pill icon={NotePencil} label="Notes" ghost onPress={() => f.open(p)} />
               <Pill icon={MoonStars} label="Snooze" ghost onPress={() => f.snooze(p)} />
+              <Pill icon={NotePencil} label="Notes" ghost onPress={() => f.open(p)} />
             </View>
           )}
         </View>
