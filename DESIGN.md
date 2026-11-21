@@ -46,6 +46,12 @@ Young Serif is for names and titles only. Text scales with iOS Dynamic Type: let
 - Corner radius is 12 for fields and 18 for cards and buttons, with `borderCurve: 'continuous'`.
 - Motion fades and settles: 150 ms for presses, 250 ms for elements, and 400 ms for sheets, all with the `settle` curve. No flips, bounces, or overshoot.
 
+## Photos
+
+- Every Person shows an image wherever they appear: the contact's photo, or initials when there is none.
+- Initials are the first letters of the first and last words of the name ("Coach Tom" is CT, "Dad" is D), in Onest Medium, Linen, on a top-to-bottom gradient of Deep Sage from 55% to full.
+- The initials image takes the same size, shape, and spot as a photo, so rows and tiles look the same with or without one.
+
 ## Icons
 
 - Use Phosphor (`phosphor-react-native`): regular weight in `text` color by default.
