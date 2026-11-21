@@ -21,13 +21,14 @@ export function useCall() {
     if (Platform.OS !== 'ios') return;
     const url = `${SCHEME[kind]}:${person.phone}`;
     if (await Linking.canOpenURL(url)) {
-      await Linking.openURL(url);
+      // Cancelling the iOS call prompt rejects; CheckWatcher drops the check when Kenna comes back.
+      await Linking.openURL(url).catch(() => undefined);
       return;
     }
     clearCheck();
     Alert.alert("Couldn't start the call", undefined, [
       { text: 'OK', style: 'cancel' },
-      { text: 'Log a Conversation', onPress: () => router.push({ pathname: '/check/[id]', params: { id: person.id, log: '1' } }) },
+      { text: 'Log a Conversation', onPress: () => router.push({ pathname: '/check/[id]', params: { id: person.id } }) },
     ]);
   };
 }

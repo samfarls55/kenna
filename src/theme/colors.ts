@@ -51,9 +51,15 @@ export const colors = Object.fromEntries(
   ]),
 ) as Record<Role, ColorValue>;
 
+/** Light or dark, matching `colors`: the phone's setting on iOS, always light in the web preview. */
+export function useScheme(): 'light' | 'dark' {
+  const scheme = useColorScheme();
+  return Platform.OS === 'ios' && scheme === 'dark' ? 'dark' : 'light';
+}
+
 /** Plain hex strings for APIs that can't take a dynamic color: navigation themes, icons. */
 export function useColors() {
-  return palettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  return palettes[useScheme()];
 }
 
 /** The iOS default contact monogram (Messages, Contacts): white initials on a gray gradient. Same in light and dark. */

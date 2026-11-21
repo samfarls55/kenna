@@ -10,12 +10,12 @@ import { useStore } from '@/store';
 
 /**
  * Capture after a Conversation. The check dialog opens it with `conversationId`,
- * the Conversation it just recorded at Yes. With `log`, it records a Conversation
+ * the Conversation it just recorded at Yes. Without one, it logs a Conversation
  * that happened elsewhere (an inbound call, FaceTime from another app); nothing is
  * recorded until Save.
  */
 export default function CheckSheet() {
-  const { id, log, conversationId: recorded } = useLocalSearchParams<{ id: string; log?: string; conversationId?: string }>();
+  const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
   const { people, confirmConversation, editConversation, editPriorContext } = useStore();
   const [note, setNote] = useState('');
   // Prior context being edited in place; undefined while it's only shown.

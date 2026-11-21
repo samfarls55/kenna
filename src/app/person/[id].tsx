@@ -25,7 +25,7 @@ export default function PersonScreen() {
 
   const s = standing(person, conversations, today);
   const name = callName(person.name);
-  const logConversation = () => router.push({ pathname: '/check/[id]', params: { id: person.id, log: '1' } });
+  const logConversation = () => router.push({ pathname: '/check/[id]', params: { id: person.id } });
   const history = conversations
     .filter((c) => c.personId === person.id)
     .sort((a, b) => b.date.localeCompare(a.date));

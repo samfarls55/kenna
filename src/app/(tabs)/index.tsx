@@ -46,7 +46,8 @@ export default function TodayScreen() {
       const last = lastConversation(person, conversations);
       return last && daysBetween(last.date, today) <= RECENT_DAYS ? [{ person, last }] : [];
     })
-    .sort((a, b) => b.last.date.localeCompare(a.last.date));
+    // Newest first; on the same day, the later-logged Conversation first.
+    .sort((a, b) => b.last.date.localeCompare(a.last.date) || conversations.indexOf(b.last) - conversations.indexOf(a.last));
   const snoozedCount = people.filter((p) => p.snoozedUntil !== undefined && p.snoozedUntil > today).length;
 
   if (people.length === 0) {
@@ -177,11 +178,9 @@ export default function TodayScreen() {
 
       <View style={styles.section}>
         {due.length > 0 ? (
-          recent.length > 0 && (
-            <Text variant="footnote" accessibilityRole="header" style={styles.edge}>
-              Up next
-            </Text>
-          )
+          <Text variant="footnote" accessibilityRole="header" style={styles.edge}>
+            Up next
+          </Text>
         ) : (
           <View style={[styles.edge, styles.clear]}>
             <Text variant="title" accessibilityRole="header">

@@ -5,12 +5,12 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, useColorScheme } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { CheckDialog } from '@/components/check-dialog';
 import { UndoBar } from '@/components/undo-bar';
 import { StoreProvider, useStore } from '@/store';
-import { fonts, palettes } from '@/theme';
+import { fonts, palettes, useScheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -87,7 +87,7 @@ function CheckWatcher() {
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useScheme();
   const [loaded, fontError] = useFonts({ YoungSerif_400Regular, Onest_400Regular, Onest_500Medium, Onest_600SemiBold });
 
   // Hold the splash screen until the brand fonts are ready, so no text flashes in the system font.
