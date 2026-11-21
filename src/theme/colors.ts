@@ -22,6 +22,7 @@ export const palettes = {
     accent: ink.tobacco, // Next up, the one main action. 5.0 / 4.2: large text only on surface
     onAccent: ink.linen, // 5.0
     quiet: ink.sageSlate, // dividers and icons only, never text
+    scrim: 'rgba(35, 38, 43, 0.55)', // behind the Conversation check dialog
   },
   dark: {
     background: ink.ironInk,
@@ -31,6 +32,7 @@ export const palettes = {
     accent: ink.litTobacco, // 5.7 / 4.9
     onAccent: ink.ironInk, // 5.7
     quiet: ink.sageSlate,
+    scrim: 'rgba(0, 0, 0, 0.6)',
   },
 };
 
@@ -53,3 +55,6 @@ export const colors = Object.fromEntries(
 export function useColors() {
   return palettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
 }
+
+/** The iOS default contact monogram (Messages, Contacts): white initials on a gray gradient. Same in light and dark. */
+export const monogram = { top: '#A5ABB8', bottom: '#858994', initials: '#FFFFFF' } as const;

@@ -9,15 +9,16 @@ import { callName } from '@/domain/people';
 import { useStore } from '@/store';
 
 /**
- * "Did you talk?" after a call started from Kenna, then the capture step. With `log`,
- * it opens straight on capture to record a Conversation that happened elsewhere
- * (an inbound call, FaceTime from another app); nothing is recorded until Save.
+ * Capture after a Conversation. The check dialog opens it with `conversationId`,
+ * the Conversation it just recorded at Yes. With `log`, it records a Conversation
+ * that happened elsewhere (an inbound call, FaceTime from another app); nothing is
+ * recorded until Save. With neither, it asks "Did you talk?" first.
  */
 export default function CheckSheet() {
-  const { id, log } = useLocalSearchParams<{ id: string; log?: string }>();
+  const { id, log, conversationId: recorded } = useLocalSearchParams<{ id: string; log?: string; conversationId?: string }>();
   const { people, confirmConversation, editConversation, editPriorContext, clearCheck } = useStore();
   // Set at "Yes": the Conversation is already recorded, so closing the sheet keeps it.
-  const [conversationId, setConversationId] = useState<string>();
+  const [conversationId, setConversationId] = useState(recorded);
   const [note, setNote] = useState('');
   // Prior context being edited in place; undefined while it's only shown.
   const [context, setContext] = useState<string>();

@@ -10,18 +10,15 @@ const SCHEME: Record<CallKind, string> = { phone: 'tel', 'facetime-audio': 'face
 
 /**
  * Start a call through iOS (phone, FaceTime Audio, or FaceTime Video) and open a
- * Conversation check. On iOS the check sheet opens when the app comes back to the
- * foreground (see CheckWatcher). If iOS can't start the call, nothing is asked;
- * the User can log the Conversation instead. On web the check opens right away.
+ * Conversation check. CheckWatcher asks it when the app comes back to the
+ * foreground, or right away on web. If iOS can't start the call, nothing is asked;
+ * the User can log the Conversation instead.
  */
 export function useCall() {
   const { startCheck, clearCheck } = useStore();
   return async (person: Person, kind: CallKind = 'phone') => {
     startCheck(person.id);
-    if (Platform.OS !== 'ios') {
-      router.push(`/check/${person.id}`);
-      return;
-    }
+    if (Platform.OS !== 'ios') return;
     const url = `${SCHEME[kind]}:${person.phone}`;
     if (await Linking.canOpenURL(url)) {
       await Linking.openURL(url);

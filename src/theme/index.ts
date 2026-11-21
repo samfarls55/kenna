@@ -1,4 +1,4 @@
-export { colors, palettes, useColors } from './colors';
+export { colors, monogram, palettes, useColors } from './colors';
 export { motion } from './motion';
 export { radius } from './radius';
 export { spacing } from './spacing';

@@ -1,12 +1,13 @@
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold } from '@expo-google-fonts/onest';
 import { YoungSerif_400Regular } from '@expo-google-fonts/young-serif';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, useColorScheme } from 'react-native';
 
+import { CheckDialog } from '@/components/check-dialog';
 import { UndoBar } from '@/components/undo-bar';
 import { StoreProvider, useStore } from '@/store';
 import { fonts, palettes } from '@/theme';
@@ -45,11 +46,22 @@ const navThemes = Object.fromEntries(
 
 // After a call started from Kenna, ask once whether the Conversation happened.
 // Only a real trip out of the app counts, so cancelling the iOS call prompt
-// (inactive -> active) doesn't trigger it.
+// (inactive -> active) doesn't trigger it. The web preview can't leave for a
+// call, so there it asks right away.
 function CheckWatcher() {
   const { openCheck, refreshToday } = useStore();
   const leftApp = useRef(false);
   const asked = useRef<string | undefined>(undefined);
+  const [asking, setAsking] = useState<string>();
+
+  const ask = (personId: string) => {
+    asked.current = personId;
+    setAsking(personId);
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && openCheck && asked.current !== openCheck) ask(openCheck);
+  }, [openCheck]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -57,8 +69,7 @@ function CheckWatcher() {
       if (next !== 'active') return;
       refreshToday();
       if (openCheck && leftApp.current && asked.current !== openCheck) {
-        asked.current = openCheck;
-        router.push(`/check/${openCheck}`);
+        ask(openCheck);
       }
       leftApp.current = false;
     });
@@ -69,7 +80,7 @@ function CheckWatcher() {
     if (!openCheck) asked.current = undefined;
   }, [openCheck]);
 
-  return null;
+  return <CheckDialog personId={asking} onAnswer={() => setAsking(undefined)} />;
 }
 
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;

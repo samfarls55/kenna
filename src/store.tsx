@@ -7,7 +7,6 @@ type State = {
   people: Person[];
   conversations: Conversation[];
   openCheck?: string; // person id with an unanswered "Did you talk?"
-  photoOnToday: boolean;
   undoable?: Undoable; // the last Save or Snooze, while it can be undone
 };
 
@@ -30,7 +29,6 @@ type Store = State & {
   editPriorContext: (personId: string, priorContext: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
-  setPhotoOnToday: (on: boolean) => void;
   resetSample: () => void;
   startEmpty: () => void;
 };
@@ -39,7 +37,7 @@ const StoreContext = createContext<Store | null>(null);
 
 function initial(): State {
   const today = isoDay(new Date());
-  return { today, ...samplePeople(today), photoOnToday: true };
+  return { today, ...samplePeople(today) };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -117,9 +115,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: until } : p)),
         };
       }),
-    setPhotoOnToday: (on) => setState((s) => ({ ...s, photoOnToday: on })),
-    resetSample: () => setState((s) => ({ ...initial(), photoOnToday: s.photoOnToday })),
-    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], photoOnToday: s.photoOnToday })),
+    resetSample: () => setState(initial),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [] })),
   };
 
   return <StoreContext value={store}>{children}</StoreContext>;

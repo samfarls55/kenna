@@ -34,7 +34,7 @@ export default function PersonScreen() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <Text accessibilityRole="header">{person.name}</Text>
       <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
-      <Photo source={person.photo} size={76} />
+      <Photo name={person.name} source={person.photo} size={76} />
       <Text>{metaLine(person, s.last)}</Text>
       <Pressable
         onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: person.id } })}
