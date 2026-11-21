@@ -83,7 +83,7 @@ export default function TodayScreen() {
             accessibilityLabel={`${upNext ? `${i + 1}, ` : 'Coming up, '}${p.name}, ${last}`}
             accessibilityHint="Opens notes and history"
             style={(state) => [styles.who, pressed(state)]}>
-            <Text variant="rank" style={styles.number}>
+            <Text variant="rank" numberOfLines={1} adjustsFontSizeToFit style={styles.number}>
               {upNext ? i + 1 : ''}
             </Text>
             <Photo name={p.name} source={p.photo} size={next ? 56 : 40} />

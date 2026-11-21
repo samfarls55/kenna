@@ -45,11 +45,11 @@ const navThemes = Object.fromEntries(
 ) as Record<'light' | 'dark', typeof DefaultTheme>;
 
 // After a call started from Kenna, ask once whether the Conversation happened.
-// Only a real trip out of the app counts, so cancelling the iOS call prompt
-// (inactive -> active) doesn't trigger it. The web preview can't leave for a
-// call, so there it asks right away.
+// Only a real trip out of the app counts. Cancelling the iOS call prompt
+// (inactive -> active) means no call, so it drops the check instead. The web
+// preview can't leave for a call, so there it asks right away.
 function CheckWatcher() {
-  const { openCheck, refreshToday } = useStore();
+  const { openCheck, refreshToday, clearCheck } = useStore();
   const leftApp = useRef(false);
   const asked = useRef<string | undefined>(undefined);
   const [asking, setAsking] = useState<string>();
@@ -68,13 +68,14 @@ function CheckWatcher() {
       if (next === 'background') leftApp.current = true;
       if (next !== 'active') return;
       refreshToday();
-      if (openCheck && leftApp.current && asked.current !== openCheck) {
-        ask(openCheck);
+      if (openCheck && asked.current !== openCheck) {
+        if (leftApp.current) ask(openCheck);
+        else clearCheck();
       }
       leftApp.current = false;
     });
     return () => sub.remove();
-  }, [openCheck, refreshToday]);
+  }, [openCheck, refreshToday, clearCheck]);
 
   useEffect(() => {
     if (!openCheck) asked.current = undefined;

@@ -14,7 +14,7 @@ type State = {
 export type Undoable = (
   | { kind: 'saved'; personId: string; conversationId: string }
   | { kind: 'snoozed'; personId: string; until: string }
-) & { prev: { snoozedUntil?: string; openCheck?: string } };
+) & { prev: { snoozedUntil?: string } };
 
 type Store = State & {
   refreshToday: () => void;
@@ -61,7 +61,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...s,
           // A logged Conversation answers only this Person's open check.
           openCheck: s.openCheck === personId ? undefined : s.openCheck,
-          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } },
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil } },
           // Talking ends a Snooze.
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
           conversations: [...s.conversations, saved],
@@ -69,7 +69,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return id;
     },
-    // Puts the Person back as they were: a Snooze lifts (or the old one returns), an answered check reopens.
+    // Puts the Person back as they were: a Snooze lifts (or the old one returns). An answered
+    // check stays answered; reopening it would force the check dialog up again.
     undo: () =>
       setState((s) => {
         const u = s.undoable;
@@ -77,7 +78,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: undefined,
-          openCheck: u.prev.openCheck,
           people: s.people.map((p) => (p.id === u.personId ? { ...p, snoozedUntil: u.prev.snoozedUntil } : p)),
           conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
         };
@@ -110,7 +110,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           openCheck: until && s.openCheck === personId ? undefined : s.openCheck,
           // Ending a Snooze is its own undo, so only a new Snooze offers one.
           undoable: until
-            ? { kind: 'snoozed', personId, until, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } }
+            ? { kind: 'snoozed', personId, until, prev: { snoozedUntil: person?.snoozedUntil } }
             : s.undoable,
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: until } : p)),
         };

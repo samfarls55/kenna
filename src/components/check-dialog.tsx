@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useRef } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Photo } from '@/components/photo';
@@ -17,9 +18,20 @@ const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed
 export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswer: () => void }) {
   const { people, confirmConversation, clearCheck } = useStore();
   const person = personId ? people.find((p) => p.id === personId) : undefined;
+  // iOS can't present the capture sheet while this Modal is still up, so Yes waits for onDismiss there.
+  const afterDismiss = useRef<() => void>(undefined);
 
   return (
-    <Modal visible={!!person} transparent animationType="none" statusBarTranslucent onRequestClose={() => {}}>
+    <Modal
+      visible={!!person}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={() => {}}
+      onDismiss={() => {
+        afterDismiss.current?.();
+        afterDismiss.current = undefined;
+      }}>
       {person && (
         <Animated.View entering={FadeIn.duration(motion.base)} style={styles.backdrop}>
           <Animated.View entering={FadeInDown.duration(motion.base)} style={styles.card} accessibilityViewIsModal>
@@ -41,9 +53,14 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
                 accessibilityRole="button"
                 accessibilityHint="Saves the Conversation and opens a note"
                 onPress={() => {
-                  const conversationId = confirmConversation(person.id);
+                  // Record and open capture together, so the undo bar waits for the sheet like any Save.
+                  const capture = () => {
+                    const conversationId = confirmConversation(person.id);
+                    router.push({ pathname: '/check/[id]', params: { id: person.id, conversationId } });
+                  };
                   onAnswer();
-                  router.push({ pathname: '/check/[id]', params: { id: person.id, conversationId } });
+                  if (Platform.OS === 'ios') afterDismiss.current = capture;
+                  else capture();
                 }}
                 style={(s) => [styles.answer, styles.yes, pressed(s)]}>
                 <Text variant="headline" style={styles.onAccent}>

@@ -31,8 +31,8 @@ Soft, calm, and personal, but not feminine. One warm accent on paper and ink. Ke
 
 | Style | Font | Size | Use |
 |---|---|---|---|
-| `largeTitle` | Young Serif | 34 | The Next up Person's name |
-| `title` | Young Serif | 28 | Person names on their own screen |
+| `largeTitle` | Young Serif | 34 | Not used yet |
+| `title` | Young Serif | 28 | Person names on their own screen, the Next up name on Today, screen titles |
 | `rank` | Young Serif | 22 | A Person's place in the Up next queue (secondary color) |
 | `headline` | Onest SemiBold | 17 | Buttons, section heads |
 | `body` | Onest | 17 | Default |

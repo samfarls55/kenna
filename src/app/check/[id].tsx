@@ -12,13 +12,11 @@ import { useStore } from '@/store';
  * Capture after a Conversation. The check dialog opens it with `conversationId`,
  * the Conversation it just recorded at Yes. With `log`, it records a Conversation
  * that happened elsewhere (an inbound call, FaceTime from another app); nothing is
- * recorded until Save. With neither, it asks "Did you talk?" first.
+ * recorded until Save.
  */
 export default function CheckSheet() {
   const { id, log, conversationId: recorded } = useLocalSearchParams<{ id: string; log?: string; conversationId?: string }>();
-  const { people, confirmConversation, editConversation, editPriorContext, clearCheck } = useStore();
-  // Set at "Yes": the Conversation is already recorded, so closing the sheet keeps it.
-  const [conversationId, setConversationId] = useState(recorded);
+  const { people, confirmConversation, editConversation, editPriorContext } = useStore();
   const [note, setNote] = useState('');
   // Prior context being edited in place; undefined while it's only shown.
   const [context, setContext] = useState<string>();
@@ -28,22 +26,6 @@ export default function CheckSheet() {
   const name = callName(person.name);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-
-  if (!conversationId && !log) {
-    return (
-      <View style={styles.sheet}>
-        <Text accessibilityRole="header">Did you talk to {name}?</Text>
-        <Button label="Yes" onPress={() => setConversationId(confirmConversation(person.id))} />
-        <Button
-          label="Not this time"
-          onPress={() => {
-            clearCheck();
-            close();
-          }}
-        />
-      </View>
-    );
-  }
 
   return (
     <View style={styles.sheet}>
@@ -82,7 +64,7 @@ export default function CheckSheet() {
       <Button
         label={note.trim() || context !== undefined ? 'Save' : 'Save without a note'}
         onPress={() => {
-          editConversation(conversationId ?? confirmConversation(person.id), note);
+          editConversation(recorded ?? confirmConversation(person.id), note);
           if (context !== undefined) editPriorContext(person.id, context);
           close();
         }}
