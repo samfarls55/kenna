@@ -18,10 +18,8 @@ export function useCall() {
   const { startCheck, clearCheck } = useStore();
   return async (person: Person, kind: CallKind = 'phone') => {
     startCheck(person.id);
-    if (Platform.OS !== 'ios') {
-      router.push(`/check/${person.id}`);
-      return;
-    }
+    // PROTOTYPE: the check dialog in the root layout asks on web.
+    if (Platform.OS !== 'ios') return;
     const url = `${SCHEME[kind]}:${person.phone}`;
     if (await Linking.canOpenURL(url)) {
       await Linking.openURL(url);

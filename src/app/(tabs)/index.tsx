@@ -16,6 +16,7 @@ import { VariantA3 } from '@/prototype/today-feed/variant-a3-hero';
 import { VariantA4 } from '@/prototype/today-feed/variant-a4-meters';
 import { VariantA5 } from '@/prototype/today-feed/variant-a5-blend';
 import { VariantA6 } from '@/prototype/today-feed/variant-a6-blend';
+import { VariantA8 } from '@/prototype/today-feed/variant-a8-moments';
 import { VariantA7 } from '@/prototype/today-feed/variant-a7-calm';
 import { VariantB } from '@/prototype/today-feed/variant-b-thread';
 import { VariantC } from '@/prototype/today-feed/variant-c-reel';
@@ -25,6 +26,8 @@ import { VariantE } from '@/prototype/today-feed/variant-e-edition';
 // PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
 // "now" is the current Today screen, kept for comparison.
 const VARIANTS = [
+  { key: 'A8', name: 'Recently talked + Up next', Screen: () => <VariantA8 row /> },
+  { key: 'A9', name: 'Up next only, big #1', Screen: () => <VariantA8 row={false} /> },
   { key: 'A7a', name: 'Actions · Trailing call', Screen: () => <VariantA7 actions="trailing" /> },
   { key: 'A7b', name: 'Actions · Button row', Screen: () => <VariantA7 actions="buttons" /> },
   { key: 'A7c', name: 'Actions · Next up only', Screen: () => <VariantA7 actions="lead" /> },
@@ -45,7 +48,7 @@ const VARIANTS = [
 ];
 
 export default function TodayScreen() {
-  const { variant = 'A7a' } = useLocalSearchParams<{ variant?: string }>();
+  const { variant = 'A8' } = useLocalSearchParams<{ variant?: string }>();
   const { people } = useStore();
   const v = VARIANTS.find((x) => x.key === variant) ?? VARIANTS[0];
   // Empty and first-run states stay on the current screen.

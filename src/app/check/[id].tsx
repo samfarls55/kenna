@@ -14,10 +14,11 @@ import { useStore } from '@/store';
  * (an inbound call, FaceTime from another app); nothing is recorded until Save.
  */
 export default function CheckSheet() {
-  const { id, log } = useLocalSearchParams<{ id: string; log?: string }>();
+  const { id, log, cid } = useLocalSearchParams<{ id: string; log?: string; cid?: string }>();
   const { people, confirmConversation, editConversation, editPriorContext, clearCheck } = useStore();
   // Set at "Yes": the Conversation is already recorded, so closing the sheet keeps it.
-  const [conversationId, setConversationId] = useState<string>();
+  // PROTOTYPE: `cid` arrives when the check dialog already recorded the Conversation.
+  const [conversationId, setConversationId] = useState<string | undefined>(cid);
   const [note, setNote] = useState('');
   // Prior context being edited in place; undefined while it's only shown.
   const [context, setContext] = useState<string>();

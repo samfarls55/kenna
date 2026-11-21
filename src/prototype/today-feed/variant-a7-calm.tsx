@@ -20,7 +20,7 @@ function initials(name: string): string {
 }
 
 /** Photo when there is one, else initials on a gradient. Same footprint either way. */
-function Avatar({ person, size, photos }: { person: Person; size?: number; photos: boolean }) {
+export function Avatar({ person, size, photos }: { person: Person; size?: number; photos: boolean }) {
   const box = size ? { width: size, height: size, borderRadius: size / 2 } : StyleSheet.absoluteFill;
   if (photos && person.photo) {
     return <Image source={person.photo} style={[box, styles.clip]} contentFit="cover" accessibilityIgnoresInvertColors />;

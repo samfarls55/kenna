@@ -1,13 +1,14 @@
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold } from '@expo-google-fonts/onest';
 import { YoungSerif_400Regular } from '@expo-google-fonts/young-serif';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { UndoBar } from '@/components/undo-bar';
+import { CheckDialog } from '@/prototype/today-feed/check-dialog';
 import { StoreProvider, useStore } from '@/store';
 import { fonts, palettes } from '@/theme';
 
@@ -50,6 +51,13 @@ function CheckWatcher() {
   const { openCheck, refreshToday } = useStore();
   const leftApp = useRef(false);
   const asked = useRef<string | undefined>(undefined);
+  // PROTOTYPE: ask in a centered dialog instead of pushing the check sheet.
+  const [asking, setAsking] = useState<string>();
+
+  // The web preview can't leave the app for a call, so it asks right away.
+  useEffect(() => {
+    if (Platform.OS === 'web' && openCheck) setAsking(openCheck);
+  }, [openCheck]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -58,7 +66,7 @@ function CheckWatcher() {
       refreshToday();
       if (openCheck && leftApp.current && asked.current !== openCheck) {
         asked.current = openCheck;
-        router.push(`/check/${openCheck}`);
+        setAsking(openCheck);
       }
       leftApp.current = false;
     });
@@ -69,7 +77,7 @@ function CheckWatcher() {
     if (!openCheck) asked.current = undefined;
   }, [openCheck]);
 
-  return null;
+  return <CheckDialog personId={asking} onDone={() => setAsking(undefined)} />;
 }
 
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
