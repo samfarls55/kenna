@@ -1,16 +1,16 @@
 // PROTOTYPE A7 · Calm: A5 without the urgency math. No bars, no "18d late" counts.
 // Order shows priority; the only time shown is when you last talked. Every Person has an
-// image: their photo, or initials on a soft gradient like Apple Contacts.
+// image: their contact image, or the iOS default gray monogram, like Messages.
 import { Image } from 'expo-image';
 import { MoonStars, NotePencil, Phone } from 'phosphor-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Text } from '@/components/text';
 import { shortDate, type Person, type Standing } from '@/domain/people';
-import { colors, fonts, motion, palettes, radius, spacing, useColors } from '@/theme';
+import { colors, motion, palettes, radius, spacing, useColors } from '@/theme';
 
 import { firstName, useFeed } from './feed';
 import { StoryViewer } from './variant-a-stories';
@@ -33,8 +33,8 @@ function Avatar({ person, size, photos }: { person: Person; size?: number; photo
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={palettes.light.secondaryText} stopOpacity={0.55} />
-            <Stop offset="1" stopColor={palettes.light.secondaryText} />
+            <Stop offset="0" stopColor="#A5ABB8" />
+            <Stop offset="1" stopColor="#858994" />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#${id})`} />
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   faded: { opacity: 0.55 },
   clip: { overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  initials: { fontFamily: fonts.medium, color: palettes.light.background, letterSpacing: 1 },
+  initials: { fontFamily: Platform.select({ ios: 'System', default: undefined }), fontWeight: '600', color: '#FFFFFF' },
 
   row: { paddingHorizontal: spacing.md, gap: spacing.sm },
   tile: { ...card, width: 104, height: 148, overflow: 'hidden', justifyContent: 'flex-end', padding: spacing.sm, backgroundColor: colors.surface },
