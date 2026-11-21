@@ -10,6 +10,10 @@ import { useStore } from '@/store';
 import { colors, radius, spacing, useColors } from '@/theme';
 import { useCall } from '@/use-call';
 import { VariantA } from '@/prototype/today-feed/variant-a-stories';
+import { VariantA1 } from '@/prototype/today-feed/variant-a1-badges';
+import { VariantA2 } from '@/prototype/today-feed/variant-a2-shelves';
+import { VariantA3 } from '@/prototype/today-feed/variant-a3-hero';
+import { VariantA4 } from '@/prototype/today-feed/variant-a4-meters';
 import { VariantB } from '@/prototype/today-feed/variant-b-thread';
 import { VariantC } from '@/prototype/today-feed/variant-c-reel';
 import { VariantD } from '@/prototype/today-feed/variant-d-week';
@@ -18,7 +22,11 @@ import { VariantE } from '@/prototype/today-feed/variant-e-edition';
 // PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
 // "now" is the current Today screen, kept for comparison.
 const VARIANTS = [
-  { key: 'A', name: 'Stories', Screen: VariantA },
+  { key: 'A1', name: 'Stories · Badges', Screen: VariantA1 },
+  { key: 'A2', name: 'Stories · Shelves', Screen: VariantA2 },
+  { key: 'A3', name: 'Stories · Hero', Screen: VariantA3 },
+  { key: 'A4', name: 'Stories · Meters', Screen: VariantA4 },
+  { key: 'A', name: 'Stories (round 1)', Screen: VariantA },
   { key: 'B', name: 'Thread', Screen: VariantB },
   { key: 'C', name: 'Reel', Screen: VariantC },
   { key: 'D', name: 'Week', Screen: VariantD },
@@ -27,7 +35,7 @@ const VARIANTS = [
 ];
 
 export default function TodayScreen() {
-  const { variant = 'A' } = useLocalSearchParams<{ variant?: string }>();
+  const { variant = 'A1' } = useLocalSearchParams<{ variant?: string }>();
   const { people } = useStore();
   const v = VARIANTS.find((x) => x.key === variant) ?? VARIANTS[0];
   // Empty and first-run states stay on the current screen.

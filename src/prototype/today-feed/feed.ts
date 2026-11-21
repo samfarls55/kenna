@@ -22,6 +22,11 @@ export function useFeed() {
     });
   const checking = openCheck ? people.find((p) => p.id === openCheck) : undefined;
   const talks = (personId: string) => conversations.filter((c) => c.personId === personId).length;
+  const notesFor = (personId: string, n: number) =>
+    conversations
+      .filter((c) => c.personId === personId && c.note)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, n);
 
   return {
     today,
@@ -32,6 +37,7 @@ export function useFeed() {
     memories,
     checking,
     talks,
+    notesFor,
     photos: photoOnToday,
     /** Call, or add a number when there isn't one. */
     reach: (person: Person) =>
@@ -57,4 +63,9 @@ export function since(s: Standing, today: string): string {
 
 export function firstName(name: string): string {
   return name.split(' ')[0];
+}
+
+/** "18d late", "Due today", "in 4d" */
+export function late(daysOver: number): string {
+  return daysOver > 0 ? `${daysOver}d late` : daysOver === 0 ? 'Due today' : `in ${-daysOver}d`;
 }
