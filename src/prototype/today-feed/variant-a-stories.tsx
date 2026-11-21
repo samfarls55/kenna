@@ -142,11 +142,6 @@ export function StoryViewer({ stories, index, onIndex }: { stories: Standing[]; 
               <Text variant="title" style={{ color: ink.text, fontSize: 24, lineHeight: 32 }}>
                 {s.person.priorContext || 'Nothing to remember yet.'}
               </Text>
-              {s.last?.note ? (
-                <Text variant="callout" style={{ color: ink.secondaryText }}>
-                  Last time, {shortDate(s.last.date)}: {s.last.note}
-                </Text>
-              ) : null}
             </View>
           </View>
 

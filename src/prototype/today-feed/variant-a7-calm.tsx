@@ -54,7 +54,6 @@ export function VariantA7() {
   const [story, setStory] = useState<number | null>(null);
 
   const post = (s: Standing, i: number, faded: boolean) => {
-    const note = f.notesFor(s.person.id, 1)[0];
     return (
       <Animated.View key={s.person.id} entering={FadeIn.duration(motion.base).delay(200 + i * 50)} style={[styles.post, faded && styles.faded]}>
         <Pressable onPress={() => (faded ? f.open(s.person) : setStory(i))} style={styles.postHead}>
@@ -68,9 +67,10 @@ export function VariantA7() {
           </View>
         </Pressable>
         <View style={styles.indent}>
-          {s.person.priorContext ? <Text variant="callout">{s.person.priorContext}</Text> : null}
-          {note ? (
-            <Text variant="subhead">{note.id === s.last?.id ? note.note : `${shortDate(note.date)} · ${note.note}`}</Text>
+          {s.person.priorContext ? (
+            <Text variant="callout" numberOfLines={3}>
+              {s.person.priorContext}
+            </Text>
           ) : null}
           {!faded && (
             <View style={styles.actions}>
