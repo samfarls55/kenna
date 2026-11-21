@@ -16,6 +16,7 @@ import { VariantA3 } from '@/prototype/today-feed/variant-a3-hero';
 import { VariantA4 } from '@/prototype/today-feed/variant-a4-meters';
 import { VariantA5 } from '@/prototype/today-feed/variant-a5-blend';
 import { VariantA6 } from '@/prototype/today-feed/variant-a6-blend';
+import { VariantA7 } from '@/prototype/today-feed/variant-a7-calm';
 import { VariantB } from '@/prototype/today-feed/variant-b-thread';
 import { VariantC } from '@/prototype/today-feed/variant-c-reel';
 import { VariantD } from '@/prototype/today-feed/variant-d-week';
@@ -24,6 +25,7 @@ import { VariantE } from '@/prototype/today-feed/variant-e-edition';
 // PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
 // "now" is the current Today screen, kept for comparison.
 const VARIANTS = [
+  { key: 'A7', name: 'Calm: no counts, initials', Screen: VariantA7 },
   { key: 'A5', name: 'Badge tiles + numbered feed', Screen: VariantA5 },
   { key: 'A6', name: 'Meter tiles + numbered feed', Screen: VariantA6 },
   { key: 'A1', name: 'Stories · Badges', Screen: VariantA1 },
@@ -39,7 +41,7 @@ const VARIANTS = [
 ];
 
 export default function TodayScreen() {
-  const { variant = 'A5' } = useLocalSearchParams<{ variant?: string }>();
+  const { variant = 'A7' } = useLocalSearchParams<{ variant?: string }>();
   const { people } = useStore();
   const v = VARIANTS.find((x) => x.key === variant) ?? VARIANTS[0];
   // Empty and first-run states stay on the current screen.

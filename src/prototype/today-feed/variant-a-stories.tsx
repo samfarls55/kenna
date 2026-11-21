@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
-import { dueText, shortDate, type Standing } from '@/domain/people';
+import { shortDate, type Standing } from '@/domain/people';
 import { colors, motion, palettes, radius, spacing, useColors } from '@/theme';
 
 import { ago, firstName, since, useFeed } from './feed';
@@ -121,7 +121,7 @@ export function StoryViewer({ stories, index, onIndex }: { stories: Standing[]; 
           </View>
           <View style={styles.storyTop}>
             <Text variant="footnote" style={{ color: ink.text }}>
-              {index + 1} of {stories.length} · {dueText(s.daysOver)} · {since(s, f.today)}
+              {index + 1} of {stories.length} · {s.last ? `Last talked ${shortDate(s.last.date)}` : 'No Conversations yet'}
             </Text>
             <Pressable onPress={() => onIndex(null)} hitSlop={12}>
               <X size={24} color={ink.text} />
