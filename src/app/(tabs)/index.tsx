@@ -25,7 +25,11 @@ import { VariantE } from '@/prototype/today-feed/variant-e-edition';
 // PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
 // "now" is the current Today screen, kept for comparison.
 const VARIANTS = [
-  { key: 'A7', name: 'Calm: no counts, initials', Screen: VariantA7 },
+  { key: 'A7a', name: 'Actions · Trailing call', Screen: () => <VariantA7 actions="trailing" /> },
+  { key: 'A7b', name: 'Actions · Button row', Screen: () => <VariantA7 actions="buttons" /> },
+  { key: 'A7c', name: 'Actions · Next up only', Screen: () => <VariantA7 actions="lead" /> },
+  { key: 'A7d', name: 'Actions · Icon pair', Screen: () => <VariantA7 actions="icons" /> },
+  { key: 'A7', name: 'Actions · Current (labels)', Screen: () => <VariantA7 /> },
   { key: 'A5', name: 'Badge tiles + numbered feed', Screen: VariantA5 },
   { key: 'A6', name: 'Meter tiles + numbered feed', Screen: VariantA6 },
   { key: 'A1', name: 'Stories · Badges', Screen: VariantA1 },
@@ -41,7 +45,7 @@ const VARIANTS = [
 ];
 
 export default function TodayScreen() {
-  const { variant = 'A7' } = useLocalSearchParams<{ variant?: string }>();
+  const { variant = 'A7a' } = useLocalSearchParams<{ variant?: string }>();
   const { people } = useStore();
   const v = VARIANTS.find((x) => x.key === variant) ?? VARIANTS[0];
   // Empty and first-run states stay on the current screen.

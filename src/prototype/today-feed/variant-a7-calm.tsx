@@ -2,8 +2,8 @@
 // Order shows priority; the only time shown is when you last talked. Every Person has an
 // image: their contact image, or the iOS default gray monogram, like Messages.
 import { Image } from 'expo-image';
-import { MoonStars, NotePencil, Phone } from 'phosphor-react-native';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { MoonStars, NotePencil, Phone, PhonePlus } from 'phosphor-react-native';
+import { ActionSheetIOS, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -46,42 +46,89 @@ function lastTalked(s: Standing): string {
   return s.last ? `Last talked ${shortDate(s.last.date)}` : 'New';
 }
 
-export function VariantA7() {
+export type ActionMode = 'labels' | 'trailing' | 'buttons' | 'lead' | 'icons';
+
+export function VariantA7({ actions = 'labels' }: { actions?: ActionMode }) {
   const f = useFeed();
   const c = useColors();
 
+  // Snooze and Notes behind a long press, for the layouts that only show Call.
+  const menu = (p: Person) => {
+    if (Platform.OS !== 'ios') return f.snooze(p);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: p.name, options: [p.phone ? 'Call' : 'Add number', 'Snooze', 'Notes', 'Cancel'], cancelButtonIndex: 3 },
+      (i) => (i === 0 ? f.reach(p) : i === 1 ? f.snooze(p) : i === 2 ? f.open(p) : undefined),
+    );
+  };
+
+  const callLabel = (p: Person) => (p.phone ? `Call ${firstName(p.name)}` : 'Add number');
+
   const post = (s: Standing, i: number, faded: boolean) => {
+    const p = s.person;
+    const lead = actions === 'lead' && i === 0;
+    const trailingCall = !faded && (actions === 'trailing' || (actions === 'lead' && i > 0));
     return (
-      <Animated.View key={s.person.id} entering={FadeIn.duration(motion.base).delay(200 + i * 50)} style={[styles.post, faded && styles.faded]}>
-        <Pressable onPress={() => f.open(s.person)} style={styles.postHead}>
+      <Animated.View key={p.id} entering={FadeIn.duration(motion.base).delay(200 + i * 50)} style={[styles.post, faded && styles.faded]}>
+        <Pressable
+          onPress={() => f.open(p)}
+          onLongPress={faded ? undefined : () => menu(p)}
+          style={styles.postHead}>
           <Text variant="title" style={styles.num}>
             {faded ? '' : i + 1}
           </Text>
-          <Avatar person={s.person} size={40} photos={f.photos} />
+          <Avatar person={p} size={40} photos={f.photos} />
           <View style={styles.grow}>
-            <Text variant="headline">{s.person.name}</Text>
+            <Text variant="headline">{p.name}</Text>
             <Text variant="footnote">{lastTalked(s)}</Text>
           </View>
+          {trailingCall && (
+            <Pressable onPress={() => f.reach(p)} style={styles.round} hitSlop={6} accessibilityLabel={callLabel(p)}>
+              {p.phone ? <Phone size={22} color={c.text} /> : <PhonePlus size={22} color={c.text} />}
+            </Pressable>
+          )}
+          {!faded && actions === 'icons' && (
+            <View style={styles.iconPair}>
+              <Pressable onPress={() => f.snooze(p)} hitSlop={8} accessibilityLabel={`Snooze ${p.name}`}>
+                <MoonStars size={24} color={c.text} />
+              </Pressable>
+              <Pressable onPress={() => f.reach(p)} hitSlop={8} accessibilityLabel={callLabel(p)}>
+                {p.phone ? <Phone size={24} color={c.text} /> : <PhonePlus size={24} color={c.text} />}
+              </Pressable>
+            </View>
+          )}
         </Pressable>
         <View style={styles.indent}>
-          {s.person.priorContext ? (
+          {p.priorContext ? (
             <Text variant="callout" numberOfLines={3}>
-              {s.person.priorContext}
+              {p.priorContext}
             </Text>
           ) : null}
-          {!faded && (
+          {!faded && actions === 'labels' && (
             <View style={styles.actions}>
-              <Pressable onPress={() => f.reach(s.person)} style={styles.action} hitSlop={8}>
+              <Pressable onPress={() => f.reach(p)} style={styles.action} hitSlop={8}>
                 <Phone size={20} color={c.text} />
-                <Text variant="footnote">{s.person.phone ? 'Call' : 'Add number'}</Text>
+                <Text variant="footnote">{p.phone ? 'Call' : 'Add number'}</Text>
               </Pressable>
-              <Pressable onPress={() => f.snooze(s.person)} style={styles.action} hitSlop={8}>
+              <Pressable onPress={() => f.snooze(p)} style={styles.action} hitSlop={8}>
                 <MoonStars size={20} color={c.text} />
                 <Text variant="footnote">Snooze</Text>
               </Pressable>
-              <Pressable onPress={() => f.open(s.person)} style={styles.action} hitSlop={8}>
+              <Pressable onPress={() => f.open(p)} style={styles.action} hitSlop={8}>
                 <NotePencil size={20} color={c.text} />
                 <Text variant="footnote">Notes</Text>
+              </Pressable>
+            </View>
+          )}
+          {!faded && (actions === 'buttons' || lead) && (
+            <View style={styles.buttons}>
+              <Pressable onPress={() => f.reach(p)} style={[styles.callBtn, lead && styles.callLead]}>
+                <Phone size={20} weight={lead ? 'duotone' : 'regular'} color={lead ? c.onAccent : c.text} />
+                <Text variant="headline" style={lead ? { color: c.onAccent } : undefined}>
+                  {callLabel(p)}
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => f.snooze(p)} style={styles.snoozeBtn} accessibilityLabel={`Snooze ${p.name}`}>
+                <MoonStars size={20} color={c.text} />
               </Pressable>
             </View>
           )}
@@ -150,4 +197,10 @@ const styles = StyleSheet.create({
   indent: { gap: spacing.sm, paddingLeft: 22 + spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.lg },
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  round: { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  iconPair: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingRight: spacing.xs },
+  buttons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  callBtn: { ...card, flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.surface },
+  callLead: { minHeight: 56, backgroundColor: colors.accent },
+  snoozeBtn: { ...card, width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
 });
