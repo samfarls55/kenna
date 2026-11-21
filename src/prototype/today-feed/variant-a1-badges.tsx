@@ -14,7 +14,7 @@ import { colors, motion, palettes, radius, spacing, useColors } from '@/theme';
 import { firstName, late, since, useFeed } from './feed';
 import { StoryViewer } from './variant-a-stories';
 
-function Badge({ daysOver, onPhoto }: { daysOver: number; onPhoto?: boolean }) {
+export function Badge({ daysOver, onPhoto }: { daysOver: number; onPhoto?: boolean }) {
   const over = daysOver > 0;
   return (
     <View style={[styles.badge, over ? styles.badgeLate : onPhoto ? styles.badgeOnPhoto : styles.badgeToday]}>

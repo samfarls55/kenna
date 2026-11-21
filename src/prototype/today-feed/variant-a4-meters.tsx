@@ -16,12 +16,12 @@ import { firstName, late, useFeed } from './feed';
 import { StoryViewer } from './variant-a-stories';
 
 /** Days since the last Conversation, and that as a share of a 2x-Rhythm scale. */
-function measure(s: Standing, today: string) {
+export function measure(s: Standing, today: string) {
   const days = daysBetween(s.last?.date ?? s.person.addedOn, today);
   return { days, fill: Math.min(days / s.person.rhythmDays, 2) / 2 };
 }
 
-function Meter({ s, today, onPhoto, height = 6 }: { s: Standing; today: string; onPhoto?: boolean; height?: number }) {
+export function Meter({ s, today, onPhoto, height = 6 }: { s: Standing; today: string; onPhoto?: boolean; height?: number }) {
   const { fill } = measure(s, today);
   const over = fill > 0.5;
   return (
