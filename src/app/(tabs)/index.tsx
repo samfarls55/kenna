@@ -26,8 +26,8 @@ import { VariantE } from '@/prototype/today-feed/variant-e-edition';
 // PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
 // "now" is the current Today screen, kept for comparison.
 const VARIANTS = [
-  { key: 'A8', name: 'Recently talked + Up next', Screen: () => <VariantA8 row /> },
-  { key: 'A9', name: 'Up next only, big #1', Screen: () => <VariantA8 row={false} /> },
+  { key: 'A8', name: 'Recently talked circles + feed', Screen: () => <VariantA8 row /> },
+  { key: 'A9', name: 'Feed only', Screen: () => <VariantA8 row={false} /> },
   { key: 'A7a', name: 'Actions · Trailing call', Screen: () => <VariantA7 actions="trailing" /> },
   { key: 'A7b', name: 'Actions · Button row', Screen: () => <VariantA7 actions="buttons" /> },
   { key: 'A7c', name: 'Actions · Next up only', Screen: () => <VariantA7 actions="lead" /> },
