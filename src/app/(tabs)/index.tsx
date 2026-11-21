@@ -1,13 +1,44 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { CaretRight, ChatsCircle, MoonStars, Phone, PhonePlus, UserPlus, type Icon } from 'phosphor-react-native';
 import { Pressable, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Photo } from '@/components/photo';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { Text } from '@/components/text';
 import { callName, daysBetween, dueText, shortDate, queue, upcoming, type Standing } from '@/domain/people';
 import { useStore } from '@/store';
 import { colors, radius, spacing, useColors } from '@/theme';
 import { useCall } from '@/use-call';
+import { VariantA } from '@/prototype/today-feed/variant-a-stories';
+import { VariantB } from '@/prototype/today-feed/variant-b-thread';
+import { VariantC } from '@/prototype/today-feed/variant-c-reel';
+import { VariantD } from '@/prototype/today-feed/variant-d-week';
+import { VariantE } from '@/prototype/today-feed/variant-e-edition';
+
+// PROTOTYPE: five feed-style takes on Today, switchable via ?variant= and the floating bar.
+// "now" is the current Today screen, kept for comparison.
+const VARIANTS = [
+  { key: 'A', name: 'Stories', Screen: VariantA },
+  { key: 'B', name: 'Thread', Screen: VariantB },
+  { key: 'C', name: 'Reel', Screen: VariantC },
+  { key: 'D', name: 'Week', Screen: VariantD },
+  { key: 'E', name: 'Edition', Screen: VariantE },
+  { key: 'now', name: 'Current Today', Screen: CurrentToday },
+];
+
+export default function TodayScreen() {
+  const { variant = 'A' } = useLocalSearchParams<{ variant?: string }>();
+  const { people } = useStore();
+  const v = VARIANTS.find((x) => x.key === variant) ?? VARIANTS[0];
+  // Empty and first-run states stay on the current screen.
+  const Screen = people.length === 0 ? CurrentToday : v.Screen;
+  return (
+    <>
+      <Screen />
+      <PrototypeSwitcher variants={VARIANTS} current={v.key} />
+    </>
+  );
+}
 
 const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed;
 
@@ -34,7 +65,7 @@ function SideAction({ icon: Glyph, label, style, ...props }: Omit<PressableProps
   );
 }
 
-export default function TodayScreen() {
+function CurrentToday() {
   const { people, conversations, today, photoOnToday, openCheck } = useStore();
   const call = useCall();
   const c = useColors();
