@@ -47,7 +47,7 @@ These rules were decided for the first version of this app (Been Awhile) and sti
 - **System handoffs:** confirmed birthdays go to iPhone Contacts and other dates go to Apple Calendar. Kenna keeps no copy of either.
 - **Notifications:** one grouped alert when People are due, a Sunday summary, and one grouped alert for due Follow-ups.
 - **Privacy:** all data stays on the phone, in iOS-protected storage. No account, no backend, and no telemetry. Device backup and JSON export are allowed.
-- **Photos:** every Person always has an image: the contact's photo, or their initials when there is none, as in Apple Contacts. A missing photo never changes a layout.
+- **Photos:** every Person always shows the image their iPhone contact has, the same one Contacts and Messages show: a photo, a Memoji, or a styled monogram the User set there. Kenna copies it and never restyles it. With no contact image, Kenna shows plain initials the way Messages does. A missing photo never changes a layout.
 
 **Out of scope for the first release:** Android, web, accounts, shared or team use. Texts, email, social media, and in-person meetings as tracked Conversation types.
 

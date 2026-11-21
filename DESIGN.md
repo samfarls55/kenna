@@ -48,9 +48,9 @@ Young Serif is for names and titles only. Text scales with iOS Dynamic Type: let
 
 ## Photos
 
-- Every Person shows an image wherever they appear: the contact's photo, or initials when there is none.
-- Initials are the first letters of the first and last words of the name ("Coach Tom" is CT, "Dad" is D), in Onest Medium, Linen, on a top-to-bottom gradient of Deep Sage from 55% to full.
-- The initials image takes the same size, shape, and spot as a photo, so rows and tiles look the same with or without one.
+- Every Person shows an image wherever they appear. It comes from their iPhone contact, so a photo, Memoji, or monogram the User styled in Contacts (its color and font) shows as is. Never crop it into a new style, tint it, or redraw it.
+- With no contact image, draw the default iOS monogram as Messages does: up to two initials, white, on Apple's gray gradient. Don't use brand colors or fonts here; it should look like the system's own.
+- The image takes the same size, shape, and spot whatever its source, so rows and tiles look the same with or without a photo.
 
 ## Icons
 
