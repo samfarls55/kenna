@@ -3,7 +3,6 @@
 // image: their contact image, or the iOS default gray monogram, like Messages.
 import { Image } from 'expo-image';
 import { MoonStars, NotePencil, Phone } from 'phosphor-react-native';
-import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -13,7 +12,6 @@ import { shortDate, type Person, type Standing } from '@/domain/people';
 import { colors, motion, palettes, radius, spacing, useColors } from '@/theme';
 
 import { firstName, useFeed } from './feed';
-import { StoryViewer } from './variant-a-stories';
 import { CheckRow } from './variant-a5-blend';
 
 function initials(name: string): string {
@@ -51,12 +49,11 @@ function lastTalked(s: Standing): string {
 export function VariantA7() {
   const f = useFeed();
   const c = useColors();
-  const [story, setStory] = useState<number | null>(null);
 
   const post = (s: Standing, i: number, faded: boolean) => {
     return (
       <Animated.View key={s.person.id} entering={FadeIn.duration(motion.base).delay(200 + i * 50)} style={[styles.post, faded && styles.faded]}>
-        <Pressable onPress={() => (faded ? f.open(s.person) : setStory(i))} style={styles.postHead}>
+        <Pressable onPress={() => f.open(s.person)} style={styles.postHead}>
           <Text variant="title" style={styles.num}>
             {faded ? '' : i + 1}
           </Text>
@@ -100,7 +97,7 @@ export function VariantA7() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {f.due.map((s, i) => (
             <Animated.View key={s.person.id} entering={FadeInDown.duration(motion.base).delay(i * 60)}>
-              <Pressable onPress={() => setStory(i)} style={[styles.tile, i === 0 && styles.tileNext]}>
+              <Pressable onPress={() => f.open(s.person)} style={[styles.tile, i === 0 && styles.tileNext]}>
                 <Avatar person={s.person} photos={f.photos} />
                 <View style={[StyleSheet.absoluteFill, styles.scrim]} />
                 <View style={styles.tileFoot}>
@@ -123,7 +120,6 @@ export function VariantA7() {
           {f.later.slice(0, 3).map((s, i) => post(s, f.due.length + i, true))}
         </View>
       </ScrollView>
-      <StoryViewer stories={f.due} index={story} onIndex={setStory} />
     </>
   );
 }
