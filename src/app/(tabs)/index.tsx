@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   indent: { gap: spacing.sm, paddingLeft: NUMBER + spacing.sm },
 
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
   pill: { paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surface },
   main: { backgroundColor: colors.accent },
   onAccent: { color: colors.onAccent },

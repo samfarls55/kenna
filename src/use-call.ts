@@ -21,8 +21,8 @@ export function useCall() {
     if (Platform.OS !== 'ios') return;
     const url = `${SCHEME[kind]}:${person.phone}`;
     if (await Linking.canOpenURL(url)) {
-      // Cancelling the iOS call prompt rejects; CheckWatcher drops the check when Kenna comes back.
-      await Linking.openURL(url).catch(() => undefined);
+      // A cancelled call prompt or a refused URL rejects: no call, so no check.
+      await Linking.openURL(url).catch(clearCheck);
       return;
     }
     clearCheck();
