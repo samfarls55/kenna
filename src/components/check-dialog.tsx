@@ -33,8 +33,8 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
         afterDismiss.current = undefined;
       }}>
       {person && (
-        <Animated.View entering={FadeIn.duration(motion.base)} style={styles.backdrop}>
-          <Animated.View entering={FadeInDown.duration(motion.base)} style={styles.card} accessibilityViewIsModal>
+        <Animated.View entering={FadeIn.duration(motion.slow)} style={styles.backdrop}>
+          <Animated.View entering={FadeInDown.duration(motion.slow)} style={styles.card} accessibilityViewIsModal>
             <Photo name={person.name} source={person.photo} size={88} />
             <Text variant="title" accessibilityRole="header" style={styles.question}>
               Did you talk to {callName(person.name)}?

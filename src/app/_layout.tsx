@@ -48,10 +48,14 @@ const navThemes = Object.fromEntries(
 // the first time Kenna is back in front after the call opened the check, however
 // iOS moved it aside during the call. The web preview can't leave for a call, so
 // there it asks right away.
+/** How long after Kenna is back in front the Conversation check appears. */
+const ASK_AFTER = 700;
+
 function CheckWatcher() {
   const { openCheck, refreshToday } = useStore();
   // Kenna has left the foreground since the check opened.
   const away = useRef(false);
+  const later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const asked = useRef<string | undefined>(undefined);
   const [asking, setAsking] = useState<string>();
 
@@ -69,11 +73,13 @@ function CheckWatcher() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next !== 'active') {
+        clearTimeout(later.current);
         if (openCheck) away.current = true;
         return;
       }
       refreshToday();
-      if (openCheck && away.current && asked.current !== openCheck) ask(openCheck);
+      // Let Kenna come fully back into view first, so the question arrives instead of waiting there.
+      if (openCheck && away.current && asked.current !== openCheck) later.current = setTimeout(() => ask(openCheck), ASK_AFTER);
       away.current = false;
     });
     return () => sub.remove();
