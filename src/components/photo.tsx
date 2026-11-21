@@ -37,14 +37,14 @@ export function Photo({ name, source, size }: { name: string; source?: number; s
 
   return (
     <View style={[round, styles.monogram]} accessible={false} importantForAccessibility="no-hide-descendants">
-      <Svg style={StyleSheet.absoluteFill}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={monogram.top} />
             <Stop offset="1" stopColor={monogram.bottom} />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
+        <Rect width={size} height={size} fill={`url(#${gradient})`} />
       </Svg>
       {/* System font and no Dynamic Type on purpose: the initials are part of the image, copied from iOS. */}
       <Text allowFontScaling={false} style={[styles.initials, { fontSize: size * 0.4 }]}>

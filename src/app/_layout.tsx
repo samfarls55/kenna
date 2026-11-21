@@ -44,13 +44,14 @@ const navThemes = Object.fromEntries(
   }),
 ) as Record<'light' | 'dark', typeof DefaultTheme>;
 
-// After a call started from Kenna, ask once whether the Conversation happened.
-// Only a real trip out of the app counts. Cancelling the iOS call prompt
-// (inactive -> active) means no call, so it drops the check instead. The web
-// preview can't leave for a call, so there it asks right away.
+// After a call started from Kenna, ask once whether the Conversation happened:
+// the first time Kenna is back in front after the call opened the check, however
+// iOS moved it aside during the call. The web preview can't leave for a call, so
+// there it asks right away.
 function CheckWatcher() {
-  const { openCheck, refreshToday, clearCheck } = useStore();
-  const leftApp = useRef(false);
+  const { openCheck, refreshToday } = useStore();
+  // Kenna has left the foreground since the check opened.
+  const away = useRef(false);
   const asked = useRef<string | undefined>(undefined);
   const [asking, setAsking] = useState<string>();
 
@@ -60,22 +61,23 @@ function CheckWatcher() {
   };
 
   useEffect(() => {
+    // The check opens when iOS starts the call, often while Kenna is already aside.
+    away.current = openCheck !== undefined && AppState.currentState !== 'active';
     if (Platform.OS === 'web' && openCheck && asked.current !== openCheck) ask(openCheck);
   }, [openCheck]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') leftApp.current = true;
-      if (next !== 'active') return;
-      refreshToday();
-      if (openCheck && asked.current !== openCheck) {
-        if (leftApp.current) ask(openCheck);
-        else clearCheck();
+      if (next !== 'active') {
+        if (openCheck) away.current = true;
+        return;
       }
-      leftApp.current = false;
+      refreshToday();
+      if (openCheck && away.current && asked.current !== openCheck) ask(openCheck);
+      away.current = false;
     });
     return () => sub.remove();
-  }, [openCheck, refreshToday, clearCheck]);
+  }, [openCheck, refreshToday]);
 
   useEffect(() => {
     if (!openCheck) asked.current = undefined;
