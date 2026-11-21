@@ -1,5 +1,6 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, Keyframe } from 'react-native-reanimated';
 
@@ -27,6 +28,11 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
   // iOS can't present the capture sheet while this Modal is still up, so Yes waits for onDismiss there.
   const afterDismiss = useRef<() => void>(undefined);
 
+  // A soft tap as it pops up, so the question is felt as well as seen.
+  useEffect(() => {
+    if (personId) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+  }, [personId]);
+
   return (
     <Modal
       visible={!!person}
@@ -49,6 +55,7 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
+                  Haptics.selectionAsync();
                   clearCheck();
                   onAnswer();
                 }}
@@ -59,6 +66,7 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
                 accessibilityRole="button"
                 accessibilityHint="Saves the Conversation and opens a note"
                 onPress={() => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   // Record and open capture together, so the undo bar waits for the sheet like any Save.
                   const capture = () => {
                     const conversationId = confirmConversation(person.id);

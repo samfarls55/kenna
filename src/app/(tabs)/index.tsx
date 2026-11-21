@@ -1,7 +1,8 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { MoonStars, NotePencil, Phone, PhonePlus, UserPlus, type Icon } from 'phosphor-react-native';
 import { Pressable, ScrollView, StyleSheet, View, type PressableProps } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
@@ -17,18 +18,37 @@ const LINES = { next: 5, rest: 3 };
 const COMING_UP = 3;
 
 const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed;
+/** Rows and circles glide to their new places when the queue changes (a Save, a Snooze). */
+const settle = LinearTransition.duration(motion.base).easing(motion.settle);
 
-/** Call is a filled pill; Snooze and Notes are plain. Next up's Call is the screen's one accent element. */
+/**
+ * Call is a filled pill that gives a little under the finger; Snooze and Notes are plain.
+ * Next up's Call is the screen's one accent element.
+ */
 function Action({ icon: Glyph, label, kind, ...props }: PressableProps & { icon: Icon; label: string; kind: 'main' | 'call' | 'plain' }) {
   const c = useColors();
   const ink = kind === 'main' ? c.onAccent : kind === 'call' ? c.text : c.secondaryText;
+  const scale = useSharedValue(1);
+  const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const pill = kind !== 'plain';
+  const to = (value: number) => {
+    if (pill) scale.value = withTiming(value, { duration: motion.fast, easing: motion.settle });
+  };
   return (
-    <Pressable accessibilityRole="button" hitSlop={4} style={(s) => [styles.action, kind !== 'plain' && styles.pill, kind === 'main' && styles.main, pressed(s)]} {...props}>
-      <Glyph size={kind === 'plain' ? 18 : 20} weight={kind === 'main' ? 'duotone' : 'regular'} color={ink} />
-      <Text variant={kind === 'plain' ? 'footnote' : 'headline'} style={{ color: ink }}>
-        {label}
-      </Text>
-    </Pressable>
+    <Animated.View style={squeeze}>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={4}
+        onPressIn={() => to(0.96)}
+        onPressOut={() => to(1)}
+        style={(s) => [styles.action, pill && styles.pill, kind === 'main' && styles.main, !pill && pressed(s)]}
+        {...props}>
+        <Glyph size={pill ? 20 : 18} weight={kind === 'main' ? 'duotone' : 'regular'} color={ink} />
+        <Text variant={pill ? 'headline' : 'footnote'} style={{ color: ink }}>
+          {label}
+        </Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -76,7 +96,7 @@ export default function TodayScreen() {
     const first = p.name.split(' ')[0];
     const last = s.last ? `Last talked ${shortDate(s.last.date)}` : 'New';
     return (
-      <Animated.View key={p.id} entering={FadeIn.duration(motion.base).delay(i * 50)}>
+      <Animated.View key={p.id} entering={FadeIn.duration(motion.base).delay(i * 50)} exiting={FadeOut.duration(motion.fast)} layout={settle}>
         <View style={[styles.entry, i === 0 && styles.first, !upNext && styles.faded]}>
           <Pressable
             onPress={() => router.push(`/person/${p.id}`)}
@@ -114,8 +134,14 @@ export default function TodayScreen() {
                     onAccessibilityAction={(e) =>
                       e.nativeEvent.actionName === 'longpress' && router.push({ pathname: '/call/[id]', params: { id: p.id } })
                     }
-                    onPress={() => call(p)}
-                    onLongPress={() => router.push({ pathname: '/call/[id]', params: { id: p.id } })}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      call(p);
+                    }}
+                    onLongPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      router.push({ pathname: '/call/[id]', params: { id: p.id } });
+                    }}
                   />
                 ) : (
                   <Action
@@ -157,20 +183,21 @@ export default function TodayScreen() {
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
             {recent.map(({ person, last }) => (
-              <Pressable
-                key={person.id}
-                onPress={() => router.push(`/conversation/${last.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${person.name}, talked ${shortDate(last.date)}`}
-                accessibilityHint="Opens the note from that Conversation"
-                style={(s) => [styles.recent, pressed(s)]}>
-                <View style={styles.ring}>
-                  <Photo name={person.name} source={person.photo} size={60} />
-                </View>
-                <Text variant="footnote" numberOfLines={1} style={styles.recentName}>
-                  {person.name.split(' ')[0]}
-                </Text>
-              </Pressable>
+              <Animated.View key={person.id} entering={FadeIn.duration(motion.base)} exiting={FadeOut.duration(motion.fast)} layout={settle}>
+                <Pressable
+                  onPress={() => router.push(`/conversation/${last.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${person.name}, talked ${shortDate(last.date)}`}
+                  accessibilityHint="Opens the note from that Conversation"
+                  style={(s) => [styles.recent, pressed(s)]}>
+                  <View style={styles.ring}>
+                    <Photo name={person.name} source={person.photo} size={60} />
+                  </View>
+                  <Text variant="footnote" numberOfLines={1} style={styles.recentName}>
+                    {person.name.split(' ')[0]}
+                  </Text>
+                </Pressable>
+              </Animated.View>
             ))}
           </ScrollView>
         </View>

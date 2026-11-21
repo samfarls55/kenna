@@ -47,6 +47,7 @@ Young Serif is for names, titles, and queue numbers only. Text scales with iOS D
 - Spacing steps are 4, 8, 16, 24, 32, and 48. Screen edges use 16. Lay out with `gap`.
 - Corner radius is 12 for fields and 18 for cards and buttons, with `borderCurve: 'continuous'`.
 - Motion fades and settles: 150 ms for presses, 250 ms for elements, and 400 ms for sheets, all with the `settle` curve. No flips, bounces, or overshoot.
+- Haptics (`expo-haptics`) mark moments, not every tap: a light impact on Call (medium on touch and hold), a soft impact when the Conversation check appears, success on Yes, and selection on No.
 
 ## Photos
 
