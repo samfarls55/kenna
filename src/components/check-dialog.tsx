@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, Keyframe } from 'react-native-reanimated';
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
@@ -10,6 +10,12 @@ import { useStore } from '@/store';
 import { colors, motion, radius, spacing } from '@/theme';
 
 const pressed = ({ pressed }: { pressed: boolean }) => pressed && styles.pressed;
+
+// A quick scale-up that settles without overshoot, like a system alert.
+const popIn = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.9 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.settle },
+}).duration(motion.base);
 
 /**
  * The Conversation check, centered over the app. There's no way past it but an
@@ -33,8 +39,8 @@ export function CheckDialog({ personId, onAnswer }: { personId?: string; onAnswe
         afterDismiss.current = undefined;
       }}>
       {person && (
-        <Animated.View entering={FadeIn.duration(motion.slow)} style={styles.backdrop}>
-          <Animated.View entering={FadeInDown.duration(motion.slow)} style={styles.card} accessibilityViewIsModal>
+        <Animated.View entering={FadeIn.duration(motion.fast)} style={styles.backdrop}>
+          <Animated.View entering={popIn} style={styles.card} accessibilityViewIsModal>
             <Photo name={person.name} source={person.photo} size={88} />
             <Text variant="title" accessibilityRole="header" style={styles.question}>
               Did you talk to {callName(person.name)}?

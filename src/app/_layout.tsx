@@ -49,7 +49,7 @@ const navThemes = Object.fromEntries(
 // iOS moved it aside during the call. The web preview can't leave for a call, so
 // there it asks right away.
 /** How long after Kenna is back in front the Conversation check appears. */
-const ASK_AFTER = 700;
+const ASK_AFTER = 300;
 
 function CheckWatcher() {
   const { openCheck, refreshToday } = useStore();
