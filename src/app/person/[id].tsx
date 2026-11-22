@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { callName, dayDate, dueText, metaLine, shortDate, standing } from '@/domain/people';
 import { useStore } from '@/store';
@@ -31,7 +32,7 @@ export default function PersonScreen() {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <Text accessibilityRole="header">{person.name}</Text>
       <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
       <Photo name={person.name} source={person.photo} size={76} />
@@ -84,7 +85,7 @@ export default function PersonScreen() {
           </Text>
         </Pressable>
       ))}
-    </ScrollView>
+    </Scroll>
   );
 }
 

@@ -1,10 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { MoonStars, NotePencil, Phone, PhonePlus, UserPlus, type Icon } from 'phosphor-react-native';
-import { Pressable, ScrollView, StyleSheet, View, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { callName, daysBetween, lastConversation, queue, shortDate, upcoming, type Standing } from '@/domain/people';
 import { useStore } from '@/store';
@@ -72,7 +73,7 @@ export default function TodayScreen() {
 
   if (people.length === 0) {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <Scroll contentContainerStyle={styles.content}>
         <View style={styles.empty}>
           <Text variant="title" accessibilityRole="header">
             Add people
@@ -85,7 +86,7 @@ export default function TodayScreen() {
             </Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </Scroll>
     );
   }
 
@@ -175,13 +176,13 @@ export default function TodayScreen() {
   };
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       {recent.length > 0 && (
         <View style={styles.section}>
           <Text variant="footnote" accessibilityRole="header" style={styles.edge}>
             Recently talked
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          <Scroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
             {recent.map(({ person, last }) => (
               <Animated.View key={person.id} entering={FadeIn.duration(motion.base)} exiting={FadeOut.duration(motion.fast)} layout={settle}>
                 <Pressable
@@ -199,7 +200,7 @@ export default function TodayScreen() {
                 </Pressable>
               </Animated.View>
             ))}
-          </ScrollView>
+          </Scroll>
         </View>
       )}
 
@@ -223,7 +224,7 @@ export default function TodayScreen() {
           {comingUp.map((s, i) => entry(s, due.length + i, false))}
         </View>
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
