@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   group: { gap: spacing.sm },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
-  rhythm: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 32, paddingHorizontal: spacing.sm + spacing.xs, borderRadius: radius.full, backgroundColor: colors.surface },
+  rhythm: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: spacing.md, backgroundColor: colors.quiet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
