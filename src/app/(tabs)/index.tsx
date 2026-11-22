@@ -136,7 +136,7 @@ export default function TodayScreen() {
                     }
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      call(p);
+                      void call(p);
                     }}
                     onLongPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
