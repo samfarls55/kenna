@@ -1,6 +1,7 @@
-import { Alert, Platform, ScrollView, StyleSheet } from 'react-native';
+import { Alert, Platform, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { useStore } from '@/store';
 
@@ -21,11 +22,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <Text accessibilityRole="header">Prototype</Text>
       <Button label="Reset sample people" onPress={() => confirm('Reset to the sample people?', 'Reset', resetSample)} />
       <Button label="Start empty" onPress={() => confirm('Start with no people?', 'Start empty', startEmpty)} />
-    </ScrollView>
+    </Scroll>
   );
 }
 
