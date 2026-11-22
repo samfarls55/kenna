@@ -45,7 +45,8 @@ export function shiftDay(iso: string, days: number): string {
 export function lastConversation(person: Person, conversations: Conversation[]): Conversation | undefined {
   let last: Conversation | undefined;
   for (const c of conversations) {
-    if (c.personId === person.id && (!last || c.date > last.date)) last = c;
+    // On a tie the later entry wins: Conversations are appended as they happen.
+    if (c.personId === person.id && (!last || c.date >= last.date)) last = c;
   }
   return last;
 }

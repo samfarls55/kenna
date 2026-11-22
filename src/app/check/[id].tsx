@@ -9,15 +9,14 @@ import { callName } from '@/domain/people';
 import { useStore } from '@/store';
 
 /**
- * "Did you talk?" after a call started from Kenna, then the capture step. With `log`,
- * it opens straight on capture to record a Conversation that happened elsewhere
- * (an inbound call, FaceTime from another app); nothing is recorded until Save.
+ * Capture after a Conversation. The check dialog opens it with `conversationId`,
+ * the Conversation it just recorded at Yes. Without one, it logs a Conversation
+ * that happened elsewhere (an inbound call, FaceTime from another app); nothing is
+ * recorded until Save.
  */
 export default function CheckSheet() {
-  const { id, log } = useLocalSearchParams<{ id: string; log?: string }>();
-  const { people, confirmConversation, editConversation, editPriorContext, clearCheck } = useStore();
-  // Set at "Yes": the Conversation is already recorded, so closing the sheet keeps it.
-  const [conversationId, setConversationId] = useState<string>();
+  const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
+  const { people, confirmConversation, editConversation, editPriorContext } = useStore();
   const [note, setNote] = useState('');
   // Prior context being edited in place; undefined while it's only shown.
   const [context, setContext] = useState<string>();
@@ -27,22 +26,6 @@ export default function CheckSheet() {
   const name = callName(person.name);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-
-  if (!conversationId && !log) {
-    return (
-      <View style={styles.sheet}>
-        <Text accessibilityRole="header">Did you talk to {name}?</Text>
-        <Button label="Yes" onPress={() => setConversationId(confirmConversation(person.id))} />
-        <Button
-          label="Not this time"
-          onPress={() => {
-            clearCheck();
-            close();
-          }}
-        />
-      </View>
-    );
-  }
 
   return (
     <View style={styles.sheet}>
@@ -81,7 +64,7 @@ export default function CheckSheet() {
       <Button
         label={note.trim() || context !== undefined ? 'Save' : 'Save without a note'}
         onPress={() => {
-          editConversation(conversationId ?? confirmConversation(person.id), note);
+          editConversation(recorded ?? confirmConversation(person.id), note);
           if (context !== undefined) editPriorContext(person.id, context);
           close();
         }}
