@@ -68,7 +68,7 @@ export function VariantD() {
                       {s.person.label} · {status(s)}
                     </Text>
                   </View>
-                  <Photo source={s.person.photo} size={44} style={styles.photo} />
+                  <Photo name={s.person.name} source={s.person.photo} size={44} />
                 </View>
                 {s.person.priorContext ? (
                   <Text variant="callout" numberOfLines={2}>
@@ -92,5 +92,4 @@ const styles = StyleSheet.create({
   group: { gap: spacing.sm },
   card: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  photo: { borderRadius: radius.full },
 });

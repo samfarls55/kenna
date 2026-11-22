@@ -15,15 +15,15 @@ import { useStore } from '@/store';
 // PROTOTYPE: four takes on the People screen, switchable via ?variant= and the floating bar.
 // "now" is the current bare screen, kept for comparison.
 const VARIANTS = [
-  { key: 'A', name: 'Due first', Screen: VariantA },
   { key: 'B', name: 'By Label', Screen: VariantB },
+  { key: 'A', name: 'Due first', Screen: VariantA },
   { key: 'C', name: 'Rhythm lines', Screen: VariantC },
   { key: 'D', name: 'Memory cards + search', Screen: VariantD },
   { key: 'now', name: 'Current', Screen: Current },
 ];
 
 export default function PeopleScreen() {
-  const { variant = 'A' } = useLocalSearchParams<{ variant?: string }>();
+  const { variant = 'B' } = useLocalSearchParams<{ variant?: string }>();
   const { Screen } = VARIANTS.find((v) => v.key === variant) ?? VARIANTS[0];
   return (
     <View style={{ flex: 1 }}>

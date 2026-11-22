@@ -22,9 +22,12 @@ export function VariantB() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <Text variant="title" accessibilityRole="header">
-        People
-      </Text>
+      <View style={styles.head}>
+        <Text variant="title" accessibilityRole="header" style={styles.grow}>
+          People
+        </Text>
+        <AddButton compact />
+      </View>
       {LABELS.map((label) => {
         const rows = all.filter((s) => s.person.label === label);
         if (rows.length === 0) return null;
@@ -49,7 +52,7 @@ export function VariantB() {
                     accessibilityRole="button"
                     accessibilityLabel={`${s.person.name}, ${status(s)}`}
                     style={(p) => [styles.row, pressed(p)]}>
-                    <Photo source={s.person.photo} size={36} style={styles.photo} />
+                    <Photo name={s.person.name} source={s.person.photo} size={40} />
                     <View style={styles.grow}>
                       <Text>{s.person.name}</Text>
                       <Text variant="subhead">
@@ -65,7 +68,6 @@ export function VariantB() {
           </View>
         );
       })}
-      <AddButton />
     </ScrollView>
   );
 }
@@ -73,10 +75,10 @@ export function VariantB() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.lg },
   grow: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   group: { gap: spacing.sm },
   groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingHorizontal: spacing.xs },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: spacing.md, backgroundColor: colors.quiet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  photo: { borderRadius: radius.full },
 });

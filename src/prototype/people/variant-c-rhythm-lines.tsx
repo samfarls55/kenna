@@ -43,7 +43,7 @@ export function VariantC() {
               accessibilityLabel={`${s.person.name}, ${since} of ${s.person.rhythmDays} days, ${status(s)}`}
               style={(p) => [styles.row, s.snoozed && styles.snoozed, pressed(p)]}>
               <View style={styles.top}>
-                <Photo source={s.person.photo} size={28} style={styles.photo} />
+                <Photo name={s.person.name} source={s.person.photo} size={28} />
                 <Text variant="headline" style={styles.grow} numberOfLines={1}>
                   {s.person.name}
                 </Text>
@@ -71,7 +71,6 @@ const styles = StyleSheet.create({
   row: { gap: spacing.sm, minHeight: 44 },
   snoozed: { opacity: 0.5 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  photo: { borderRadius: radius.full },
   track: { height: 6, borderRadius: radius.full, backgroundColor: colors.surface, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.text },
 });

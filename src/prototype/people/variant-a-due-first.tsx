@@ -35,7 +35,7 @@ export function VariantA() {
           {s.person.label} · {status(s)}
         </Text>
       </View>
-      <Photo source={s.person.photo} size={40} style={styles.photo} />
+      <Photo name={s.person.name} source={s.person.photo} size={40} />
       <CaretRight size={16} color={c.quiet} />
     </Pressable>
   );
@@ -66,5 +66,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   sectionHead: { paddingBottom: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 64, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.quiet },
-  photo: { borderRadius: radius.full },
 });
