@@ -1,6 +1,6 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
-import { isoDay, samplePeople, type Conversation, type Person } from '@/domain/people';
+import { isoDay, samplePeople, type Conversation, type Label, type Person } from '@/domain/people';
 
 type State = {
   today: string;
@@ -8,6 +8,7 @@ type State = {
   conversations: Conversation[];
   openCheck?: string; // person id with an unanswered "Did you talk?"
   undoable?: Undoable; // the last Save or Snooze, while it can be undone
+  labelRhythms: Record<Label, number>; // PROTOTYPE: each Label's Rhythm in days
 };
 
 /** A Save or Snooze that can still be taken back, with what it changed on the Person. */
@@ -29,6 +30,8 @@ type Store = State & {
   editPriorContext: (personId: string, priorContext: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
+  /** PROTOTYPE: change a Label's Rhythm. Only People still following it move with it. */
+  setLabelRhythm: (label: Label, days: number) => void;
   resetSample: () => void;
   startEmpty: () => void;
 };
@@ -37,7 +40,7 @@ const StoreContext = createContext<Store | null>(null);
 
 function initial(): State {
   const today = isoDay(new Date());
-  return { today, ...samplePeople(today) };
+  return { today, ...samplePeople(today), labelRhythms: { Family: 14, Friends: 30, Professional: 60 } };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -115,8 +118,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: until } : p)),
         };
       }),
+    setLabelRhythm: (label, days) =>
+      setState((s) => {
+        // Prototype stand-in for a "follows its Label" flag: matching the old Label Rhythm.
+        const old = s.labelRhythms[label];
+        return {
+          ...s,
+          labelRhythms: { ...s.labelRhythms, [label]: days },
+          people: s.people.map((p) => (p.label === label && p.rhythmDays === old ? { ...p, rhythmDays: days } : p)),
+        };
+      }),
     resetSample: () => setState(initial),
-    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [] })),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], labelRhythms: s.labelRhythms })),
   };
 
   return <StoreContext value={store}>{children}</StoreContext>;

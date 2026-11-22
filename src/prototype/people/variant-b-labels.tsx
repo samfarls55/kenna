@@ -1,5 +1,7 @@
-// PROTOTYPE B: grouped by Label, each group a card headed by its Rhythm. Custom Rhythms show on the row.
-import { CaretRight } from 'phosphor-react-native';
+// PROTOTYPE B: grouped by Label, each group a card headed by its Rhythm. Tap the Rhythm to change it.
+// Custom Rhythms show on the row.
+import { router } from 'expo-router';
+import { CaretDown, CaretRight } from 'phosphor-react-native';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -14,7 +16,7 @@ import { AddButton, Empty, openPerson, pressed, status } from './shared';
 const LABELS: Label[] = ['Family', 'Friends', 'Professional'];
 
 export function VariantB() {
-  const { people, conversations, today } = useStore();
+  const { people, conversations, today, labelRhythms } = useStore();
   const c = useColors();
   if (people.length === 0) return <ScrollView contentContainerStyle={styles.content}><Empty /></ScrollView>;
 
@@ -31,17 +33,23 @@ export function VariantB() {
       {LABELS.map((label) => {
         const rows = all.filter((s) => s.person.label === label);
         if (rows.length === 0) return null;
-        // Prototype stand-in for the Label's own Rhythm: the most common one among its People.
-        const counts = new Map<number, number>();
-        rows.forEach((s) => counts.set(s.person.rhythmDays, (counts.get(s.person.rhythmDays) ?? 0) + 1));
-        const rhythm = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+        const rhythm = labelRhythms[label];
         return (
           <View key={label} style={styles.group}>
             <View style={styles.groupHead}>
               <Text variant="headline" accessibilityRole="header" style={styles.grow}>
                 {label}
               </Text>
-              <Text variant="footnote">every {rhythm} days</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${label} Rhythm, every ${rhythm} days`}
+                accessibilityHint="Opens a sheet to change it"
+                onPress={() => router.push({ pathname: '/rhythm/[label]', params: { label } })}
+                hitSlop={8}
+                style={(p) => [styles.rhythm, pressed(p)]}>
+                <Text variant="footnote">every {rhythm} days</Text>
+                <CaretDown size={12} color={c.secondaryText} />
+              </Pressable>
             </View>
             <View style={styles.card}>
               {rows.map((s, i) => (
@@ -77,7 +85,8 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   group: { gap: spacing.sm },
-  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingHorizontal: spacing.xs },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
+  rhythm: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 32, paddingHorizontal: spacing.sm + spacing.xs, borderRadius: radius.full, backgroundColor: colors.surface },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: spacing.md, backgroundColor: colors.quiet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

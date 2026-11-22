@@ -123,6 +123,7 @@ export default function RootLayout() {
           <Stack.Screen name="call/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
           <Stack.Screen name="number/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
           <Stack.Screen name="add-people" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+          <Stack.Screen name="rhythm/[label]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         </Stack>
         <UndoBar />
       </StoreProvider>
