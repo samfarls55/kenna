@@ -3,9 +3,10 @@
 import { router } from 'expo-router';
 import { CaretRight, PencilSimple } from 'phosphor-react-native';
 import { Fragment } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { upcoming, type Label } from '@/domain/people';
 import { useStore } from '@/store';
@@ -18,12 +19,12 @@ const LABELS: Label[] = ['Family', 'Friends', 'Professional'];
 export function VariantB() {
   const { people, conversations, today, labelRhythms } = useStore();
   const c = useColors();
-  if (people.length === 0) return <ScrollView contentContainerStyle={styles.content}><Empty /></ScrollView>;
+  if (people.length === 0) return <Scroll contentContainerStyle={styles.content}><Empty /></Scroll>;
 
   const all = upcoming(people, conversations, today);
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <View style={styles.head}>
         <Text variant="title" accessibilityRole="header" style={styles.grow}>
           People
@@ -76,12 +77,12 @@ export function VariantB() {
           </View>
         );
       })}
-    </ScrollView>
+    </Scroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   grow: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   group: { gap: spacing.sm },

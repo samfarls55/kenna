@@ -1,8 +1,9 @@
 // PROTOTYPE A: one list split by where each Person stands. Due, then Coming up, then Snoozed.
 import { CaretRight } from 'phosphor-react-native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { upcoming, type Standing } from '@/domain/people';
 import { useStore } from '@/store';
@@ -13,7 +14,7 @@ import { AddButton, Empty, openPerson, pressed, status } from './shared';
 export function VariantA() {
   const { people, conversations, today } = useStore();
   const c = useColors();
-  if (people.length === 0) return <ScrollView contentContainerStyle={styles.content}><Empty /></ScrollView>;
+  if (people.length === 0) return <Scroll contentContainerStyle={styles.content}><Empty /></Scroll>;
 
   const all = upcoming(people, conversations, today);
   const sections = [
@@ -41,7 +42,7 @@ export function VariantA() {
   );
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <View style={styles.head}>
         <Text variant="title" accessibilityRole="header" style={styles.grow}>
           People
@@ -56,12 +57,12 @@ export function VariantA() {
           {sec.rows.map(row)}
         </View>
       ))}
-    </ScrollView>
+    </Scroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   grow: { flex: 1 },
   sectionHead: { paddingBottom: spacing.xs },

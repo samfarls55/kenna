@@ -2,9 +2,10 @@
 // since memory is Kenna's main job. Find someone, see what to remember, tap in.
 import { MagnifyingGlass } from 'phosphor-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { standing } from '@/domain/people';
@@ -17,7 +18,7 @@ export function VariantD() {
   const { people, conversations, today } = useStore();
   const c = useColors();
   const [query, setQuery] = useState('');
-  if (people.length === 0) return <ScrollView contentContainerStyle={styles.content}><Empty /></ScrollView>;
+  if (people.length === 0) return <Scroll contentContainerStyle={styles.content}><Empty /></Scroll>;
 
   const q = query.trim().toLowerCase();
   const shown = people
@@ -27,7 +28,7 @@ export function VariantD() {
   const letters = [...new Set(shown.map((s) => s.person.name[0].toUpperCase()))];
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
+    <Scroll keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
       <Text variant="title" accessibilityRole="header">
         People
       </Text>
@@ -79,12 +80,12 @@ export function VariantD() {
             ))}
         </View>
       ))}
-    </ScrollView>
+    </Scroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   grow: { flex: 1 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface },

@@ -1,8 +1,9 @@
 // PROTOTYPE C: each row is a line showing how far through their Rhythm a Person is.
 // Full line = due. The fill is days since the last Conversation over the Rhythm, so it stays explainable.
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/photo';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { daysBetween, upcoming } from '@/domain/people';
 import { useStore } from '@/store';
@@ -12,13 +13,13 @@ import { AddButton, Empty, openPerson, pressed, status } from './shared';
 
 export function VariantC() {
   const { people, conversations, today } = useStore();
-  if (people.length === 0) return <ScrollView contentContainerStyle={styles.content}><Empty /></ScrollView>;
+  if (people.length === 0) return <Scroll contentContainerStyle={styles.content}><Empty /></Scroll>;
 
   const all = upcoming(people, conversations, today);
   const due = all.filter((s) => !s.snoozed && s.daysOver >= 0).length;
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <View style={styles.head}>
         <View style={styles.grow}>
           <Text variant="title" accessibilityRole="header">
@@ -59,12 +60,12 @@ export function VariantC() {
           );
         })}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   grow: { flex: 1 },
   list: { gap: spacing.lg },
