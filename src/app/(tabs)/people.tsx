@@ -1,13 +1,39 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { dayDate, dueText, upcoming } from '@/domain/people';
+import { VariantA } from '@/prototype/people/variant-a-due-first';
+import { VariantB } from '@/prototype/people/variant-b-labels';
+import { VariantC } from '@/prototype/people/variant-c-rhythm-lines';
+import { VariantD } from '@/prototype/people/variant-d-memory-cards';
 import { useStore } from '@/store';
 
+// PROTOTYPE: four takes on the People screen, switchable via ?variant= and the floating bar.
+// "now" is the current bare screen, kept for comparison.
+const VARIANTS = [
+  { key: 'A', name: 'Due first', Screen: VariantA },
+  { key: 'B', name: 'By Label', Screen: VariantB },
+  { key: 'C', name: 'Rhythm lines', Screen: VariantC },
+  { key: 'D', name: 'Memory cards + search', Screen: VariantD },
+  { key: 'now', name: 'Current', Screen: Current },
+];
+
 export default function PeopleScreen() {
+  const { variant = 'A' } = useLocalSearchParams<{ variant?: string }>();
+  const { Screen } = VARIANTS.find((v) => v.key === variant) ?? VARIANTS[0];
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen />
+      <PrototypeSwitcher variants={VARIANTS} current={variant} />
+    </View>
+  );
+}
+
+function Current() {
   const { people, conversations, today } = useStore();
 
   return (
