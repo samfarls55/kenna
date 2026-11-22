@@ -1,7 +1,7 @@
 // PROTOTYPE B: grouped by Label, each group a card headed by its Rhythm. Tap the Rhythm to change it.
 // Custom Rhythms show on the row.
 import { router } from 'expo-router';
-import { CaretDown, CaretRight } from 'phosphor-react-native';
+import { CaretRight, PencilSimple } from 'phosphor-react-native';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -48,7 +48,7 @@ export function VariantB() {
                 hitSlop={8}
                 style={(p) => [styles.rhythm, pressed(p)]}>
                 <Text variant="footnote">every {rhythm} days</Text>
-                <CaretDown size={12} color={c.secondaryText} />
+                <PencilSimple size={14} color={c.secondaryText} />
               </Pressable>
             </View>
             <View style={styles.card}>
