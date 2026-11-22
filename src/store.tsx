@@ -7,7 +7,6 @@ type State = {
   people: Person[];
   conversations: Conversation[];
   openCheck?: string; // person id with an unanswered "Did you talk?"
-  photoOnToday: boolean;
   undoable?: Undoable; // the last Save or Snooze, while it can be undone
 };
 
@@ -15,7 +14,7 @@ type State = {
 export type Undoable = (
   | { kind: 'saved'; personId: string; conversationId: string }
   | { kind: 'snoozed'; personId: string; until: string }
-) & { prev: { snoozedUntil?: string; openCheck?: string } };
+) & { prev: { snoozedUntil?: string } };
 
 type Store = State & {
   refreshToday: () => void;
@@ -30,7 +29,6 @@ type Store = State & {
   editPriorContext: (personId: string, priorContext: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
-  setPhotoOnToday: (on: boolean) => void;
   resetSample: () => void;
   startEmpty: () => void;
 };
@@ -39,7 +37,7 @@ const StoreContext = createContext<Store | null>(null);
 
 function initial(): State {
   const today = isoDay(new Date());
-  return { today, ...samplePeople(today), photoOnToday: true };
+  return { today, ...samplePeople(today) };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -63,7 +61,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...s,
           // A logged Conversation answers only this Person's open check.
           openCheck: s.openCheck === personId ? undefined : s.openCheck,
-          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } },
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil } },
           // Talking ends a Snooze.
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
           conversations: [...s.conversations, saved],
@@ -71,7 +69,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return id;
     },
-    // Puts the Person back as they were: a Snooze lifts (or the old one returns), an answered check reopens.
+    // Puts the Person back as they were: a Snooze lifts (or the old one returns). An answered
+    // check stays answered; reopening it would force the check dialog up again.
     undo: () =>
       setState((s) => {
         const u = s.undoable;
@@ -79,7 +78,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: undefined,
-          openCheck: u.prev.openCheck,
           people: s.people.map((p) => (p.id === u.personId ? { ...p, snoozedUntil: u.prev.snoozedUntil } : p)),
           conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
         };
@@ -112,14 +110,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           openCheck: until && s.openCheck === personId ? undefined : s.openCheck,
           // Ending a Snooze is its own undo, so only a new Snooze offers one.
           undoable: until
-            ? { kind: 'snoozed', personId, until, prev: { snoozedUntil: person?.snoozedUntil, openCheck: s.openCheck } }
+            ? { kind: 'snoozed', personId, until, prev: { snoozedUntil: person?.snoozedUntil } }
             : s.undoable,
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: until } : p)),
         };
       }),
-    setPhotoOnToday: (on) => setState((s) => ({ ...s, photoOnToday: on })),
-    resetSample: () => setState((s) => ({ ...initial(), photoOnToday: s.photoOnToday })),
-    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], photoOnToday: s.photoOnToday })),
+    resetSample: () => setState(initial),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [] })),
   };
 
   return <StoreContext value={store}>{children}</StoreContext>;

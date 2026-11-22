@@ -25,7 +25,7 @@ export default function PersonScreen() {
 
   const s = standing(person, conversations, today);
   const name = callName(person.name);
-  const logConversation = () => router.push({ pathname: '/check/[id]', params: { id: person.id, log: '1' } });
+  const logConversation = () => router.push({ pathname: '/check/[id]', params: { id: person.id } });
   const history = conversations
     .filter((c) => c.personId === person.id)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -34,7 +34,7 @@ export default function PersonScreen() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <Text accessibilityRole="header">{person.name}</Text>
       <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
-      <Photo source={person.photo} size={76} />
+      <Photo name={person.name} source={person.photo} size={76} />
       <Text>{metaLine(person, s.last)}</Text>
       <Pressable
         onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: person.id } })}

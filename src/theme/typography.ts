@@ -14,6 +14,7 @@ export const fonts = {
 export const type = {
   largeTitle: { fontFamily: fonts.display, fontSize: 34, color: colors.text },
   title: { fontFamily: fonts.display, fontSize: 28, color: colors.text },
+  rank: { fontFamily: fonts.display, fontSize: 22, color: colors.secondaryText },
   headline: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   body: { fontFamily: fonts.body, fontSize: 17, color: colors.text },
   callout: { fontFamily: fonts.medium, fontSize: 16, color: colors.text },
