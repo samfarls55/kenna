@@ -43,6 +43,13 @@
             "backgroundColor": "#23262B"
           }
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Kenna listens while you answer a Recap out loud.",
+          "speechRecognitionPermission": "Kenna turns what you say in a Recap into text on your iPhone. Your audio never leaves it."
+        }
       ]
     ],
     "experiments": {
