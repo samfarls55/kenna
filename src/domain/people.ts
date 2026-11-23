@@ -1,10 +1,16 @@
 export type Label = 'Family' | 'Friends' | 'Professional';
 
+export const LABELS: Label[] = ['Family', 'Friends', 'Professional'];
+
+/** Each Label's starting Rhythm in days. */
+export const LABEL_RHYTHMS: Record<Label, number> = { Family: 14, Friends: 30, Professional: 60 };
+
 export type Person = {
   id: string;
   name: string;
   label: Label;
   rhythmDays: number;
+  ownRhythm?: true; // the User set this Rhythm just for them; otherwise it follows their Label's
   phone?: string;
   photo?: number; // bundled image module; real Contacts photos replace this
   priorContext: string;
@@ -189,6 +195,7 @@ export function samplePeople(today: string): { people: Person[]; conversations: 
       name: 'Grandma Ruth',
       label: 'Family',
       rhythmDays: 7,
+      ownRhythm: true,
       phone: '+14125550106',
       priorContext: 'Loves hearing about work trips. Her book club is reading Lessons in Chemistry.',
       addedOn: ago(200),
@@ -198,6 +205,7 @@ export function samplePeople(today: string): { people: Person[]; conversations: 
       name: 'Alexandra Okonkwo-Hartley',
       label: 'Professional',
       rhythmDays: 90,
+      ownRhythm: true,
       phone: '+14125550107',
       priorContext: 'Former manager. Now VP at a health-tech startup in Austin.',
       addedOn: ago(200),
