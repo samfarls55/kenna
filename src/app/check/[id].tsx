@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Keyboard, Microphone } from 'phosphor-react-native';
+import { Keyboard as KeyboardIcon, Microphone } from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, View, type TextInputInstance, type ViewInstance } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Scroll } from '@/components/scroll';
@@ -43,10 +43,9 @@ export default function CheckSheet() {
   const waiting = useRef(false);
   // The step on screen, or undefined once the sheet has gone; the mic checks it after asking for permission.
   const here = useRef<0 | 1>(undefined);
-  // How far the sheet sits below the top of the window. KeyboardAvoidingView measures
-  // from the sheet, not the screen, so it needs this to clear the keyboard.
-  const sheet = useRef<ViewInstance>(null);
-  const [top, setTop] = useState(0);
+  // The keyboard's height while it's up. The sheet opens only at its large detent, flush
+  // with the bottom of the window, so lifting its bottom by this much clears the keyboard.
+  const [keyboard, setKeyboard] = useState(0);
   // Prior context runs past three lines, and whether the User opened it up.
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -60,6 +59,22 @@ export default function CheckSheet() {
     },
     [],
   );
+  useEffect(() => {
+    // Moves with the keyboard, on its own timing, rather than jumping once it's there.
+    const subscriptions = [
+      Keyboard.addListener('keyboardWillShow', (e) => {
+        Keyboard.scheduleLayoutAnimation(e);
+        setKeyboard(e.endCoordinates.height);
+      }),
+      Keyboard.addListener('keyboardWillHide', (e) => {
+        Keyboard.scheduleLayoutAnimation(e);
+        setKeyboard(0);
+      }),
+    ];
+    return () => {
+      for (const s of subscriptions) s.remove();
+    };
+  }, []);
   // Switching to the keyboard, by choice or because voice can't run, opens it on the
   // answer; switching back to talking puts it away.
   useEffect(() => {
@@ -169,106 +184,101 @@ export default function CheckSheet() {
   };
 
   return (
-    <View
-      ref={sheet}
-      onLayout={() => sheet.current?.measureInWindow((_x, y) => setTop(y))}
-      style={styles.sheet}>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={styles.fill}>
-        <Scroll style={styles.above} contentContainerStyle={styles.aboveContent}>
-          {last && person.priorContext !== '' && (
-            <Animated.View entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.prior}>
-              <Text variant="callout" numberOfLines={expanded ? undefined : 3} style={styles.dim}>
-                {person.priorContext}
-              </Text>
-              {/* Lays the full text out unseen, to tell whether three lines cut it short. */}
-              <Text
-                variant="callout"
-                testID="prior-context-measure"
-                aria-hidden
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 3)}
-                style={styles.measure}>
-                {person.priorContext}
-              </Text>
-              {long && !expanded && (
-                <Pressable accessibilityRole="button" onPress={() => setExpanded(true)} hitSlop={spacing.sm} style={styles.more}>
-                  <Text variant="footnote" style={styles.dim}>
-                    more
-                  </Text>
-                </Pressable>
-              )}
-            </Animated.View>
-          )}
-        </Scroll>
-        <Animated.View key={step} entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.ask}>
-          <Text variant="title" accessibilityRole="header">
-            {question}
-          </Text>
-          <TextField
-            ref={field}
-            value={shown}
-            editable={!listening}
-            onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
-            multiline
-            autoFocus={inputMode === 'keyboard'}
-            style={styles.field}
-            accessibilityLabel={question}
-          />
-          <View style={styles.input}>
-            {inputMode === 'voice' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={listening ? 'Stop talking' : 'Start talking'}
-                onPress={talk}
-                style={({ pressed }) => [styles.mic, listening && styles.listening, pressed && styles.pressed]}>
-                <Microphone size={36} color={listening ? c.background : c.text} weight={listening ? 'fill' : 'regular'} />
+    <View style={[styles.sheet, { paddingBottom: keyboard }]}>
+      <Scroll style={styles.above} contentContainerStyle={styles.aboveContent}>
+        {last && person.priorContext !== '' && (
+          <Animated.View entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.prior}>
+            <Text variant="callout" numberOfLines={expanded ? undefined : 3} style={styles.dim}>
+              {person.priorContext}
+            </Text>
+            {/* Lays the full text out unseen, to tell whether three lines cut it short. */}
+            <Text
+              variant="callout"
+              testID="prior-context-measure"
+              aria-hidden
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 3)}
+              style={styles.measure}>
+              {person.priorContext}
+            </Text>
+            {long && !expanded && (
+              <Pressable accessibilityRole="button" onPress={() => setExpanded(true)} hitSlop={spacing.sm} style={styles.more}>
+                <Text variant="footnote" style={styles.dim}>
+                  more
+                </Text>
               </Pressable>
             )}
+          </Animated.View>
+        )}
+      </Scroll>
+      <Animated.View key={step} entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.ask}>
+        <Text variant="title" accessibilityRole="header">
+          {question}
+        </Text>
+        <TextField
+          ref={field}
+          value={shown}
+          editable={!listening}
+          onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
+          multiline
+          autoFocus={inputMode === 'keyboard'}
+          style={styles.field}
+          accessibilityLabel={question}
+        />
+        <View style={styles.input}>
+          {inputMode === 'voice' && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={inputMode === 'voice' ? 'Type instead' : 'Talk instead'}
-              onPress={settled(() => setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice'))}
-              hitSlop={spacing.sm}
-              style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
-              {inputMode === 'voice' ? <Keyboard size={24} color={c.text} /> : <Microphone size={24} color={c.text} />}
+              accessibilityLabel={listening ? 'Stop talking' : 'Start talking'}
+              onPress={talk}
+              style={({ pressed }) => [styles.mic, listening && styles.listening, pressed && styles.pressed]}>
+              <Microphone size={36} color={listening ? c.background : c.text} weight={listening ? 'fill' : 'regular'} />
             </Pressable>
-          </View>
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={settled((final) => advance(step === 0 ? ['', final[1]] : [final[0], '']))}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-              <Text variant="headline" style={styles.dim}>
-                Skip
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={settled(advance)}
-              style={({ pressed }) => [styles.action, styles.main, pressed && styles.pressed]}>
-              <Text variant="headline" style={styles.onAccent}>
-                {last ? 'Save' : 'Next'}
-              </Text>
-            </Pressable>
-          </View>
-        </Animated.View>
-      </KeyboardAvoidingView>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={inputMode === 'voice' ? 'Type instead' : 'Talk instead'}
+            onPress={settled(() => setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice'))}
+            hitSlop={spacing.sm}
+            style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
+            {inputMode === 'voice' ? <KeyboardIcon size={24} color={c.text} /> : <Microphone size={24} color={c.text} />}
+          </Pressable>
+        </View>
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={settled((final) => advance(step === 0 ? ['', final[1]] : [final[0], '']))}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <Text variant="headline" style={styles.dim}>
+              Skip
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={settled(advance)}
+            style={({ pressed }) => [styles.action, styles.main, pressed && styles.pressed]}>
+            <Text variant="headline" style={styles.onAccent}>
+              {last ? 'Save' : 'Next'}
+            </Text>
+          </Pressable>
+        </View>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.background },
-  fill: { flex: 1 },
   above: { flex: 1 },
   aboveContent: { padding: spacing.md, paddingTop: spacing.lg },
   prior: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface },
   measure: { position: 'absolute', left: spacing.md, right: spacing.md, opacity: 0 },
   more: { alignSelf: 'flex-start' },
   dim: { color: colors.secondaryText },
-  ask: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
-  field: { minHeight: 96, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
+  // A long answer scrolls inside its field, which gives way first when space runs short, so Stop, Next and Save stay on screen.
+  ask: { flexShrink: 1, gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
+  field: { flexShrink: 1, minHeight: 96, maxHeight: 160, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
   input: { minHeight: 88, alignItems: 'center', justifyContent: 'center' },
   mic: { width: 88, height: 88, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   toggle: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
