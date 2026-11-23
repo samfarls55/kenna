@@ -22,6 +22,8 @@ The words Kenna's product, code, and docs use. Use these terms and avoid the lis
 
 **Conversation note**: an optional note about one Conversation. Later notes never overwrite it, and the User may correct it. _Avoid_: summary.
 
+**Recap**: the two fixed questions after a Conversation, asked one at a time: "What did you talk about?" and "Anything to remember for next time?" The first answer becomes the Conversation note. The second goes toward Prior context. Every question can be skipped. _Avoid_: capture, debrief, summary.
+
 **Prior context**: what the User wants to remember before the next Conversation with a Person. It's editable and belongs to the Person. AI may propose changes, and the User approves them. _Avoid_: generated summary.
 
 **Follow-up**: something the User wants to do for or with a Person. It may link to the Conversation where it came up. _Avoid_: reminder.
