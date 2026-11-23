@@ -11,11 +11,11 @@ type State = {
   labelRhythms: Record<Label, number>;
 };
 
-/** A Save or Snooze that can still be taken back, with what it changed on the Person. */
-export type Undoable = (
-  | { kind: 'saved'; personId: string; conversationId: string }
-  | { kind: 'snoozed'; personId: string; until: string }
-) & { prev: { snoozedUntil?: string } };
+/** A Save or Snooze that can still be taken back, with the Person fields it changed (`prev`). */
+export type Undoable =
+  // A Save's Recap may add to Prior context, so its undo puts back the Prior context from before.
+  | { kind: 'saved'; personId: string; conversationId: string; prev: { snoozedUntil?: string; priorContext: string } }
+  | { kind: 'snoozed'; personId: string; until: string; prev: { snoozedUntil?: string } };
 
 type Store = State & {
   refreshToday: () => void;
@@ -61,12 +61,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const id = `c${Date.now()}`;
       setState((s) => {
         const saved = { id, personId, date: s.today, note: '' };
-        const person = s.people.find((p) => p.id === personId);
+        const person = s.people.find((p) => p.id === personId)!;
         return {
           ...s,
           // A logged Conversation answers only this Person's open check.
           openCheck: s.openCheck === personId ? undefined : s.openCheck,
-          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil } },
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person.snoozedUntil, priorContext: person.priorContext } },
           // Talking ends a Snooze.
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
           conversations: [...s.conversations, saved],
@@ -74,8 +74,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return id;
     },
-    // Puts the Person back as they were: a Snooze lifts (or the old one returns). An answered
-    // check stays answered; reopening it would force the check dialog up again.
+    // Puts the Person back as they were: a Snooze lifts (or the old one returns), and a Save's
+    // Recap addition to Prior context comes off. An answered check stays answered; reopening it
+    // would force the check dialog up again.
     undo: () =>
       setState((s) => {
         const u = s.undoable;
@@ -83,7 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: undefined,
-          people: s.people.map((p) => (p.id === u.personId ? { ...p, snoozedUntil: u.prev.snoozedUntil } : p)),
+          people: s.people.map((p) => (p.id === u.personId ? { ...p, ...u.prev } : p)),
           conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
         };
       }),

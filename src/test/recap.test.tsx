@@ -1,4 +1,5 @@
-import { fireEvent, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
 
 import { renderCheck } from '@/test/render-check';
 
@@ -129,4 +130,76 @@ test('editing a past Conversation is still a plain note editor', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
   expect(store().conversations.find((c) => c.id === 'c1')?.note).toBe('Corrected note.');
+});
+
+// Swiping the sheet down takes it off the screen without Save.
+const close = () => act(() => router.replace('/'));
+
+test('closing after step 1 keeps answer 1 as the note', async () => {
+  const { store } = await renderCheck('maya');
+  const before = store().conversations.length;
+  const prior = person(store(), 'maya').priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'She loves the new job.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await close();
+
+  expect(screen.queryByRole('header', { name: NEXT_TIME })).toBeNull();
+  expect(added(store(), before)).toEqual([expect.objectContaining({ personId: 'maya', note: 'She loves the new job.' })]);
+  expect(person(store(), 'maya').priorContext).toBe(prior);
+});
+
+test('closing during step 2 keeps both answers typed so far', async () => {
+  const { store } = await renderCheck('maya');
+  const before = store().conversations.length;
+  const prior = person(store(), 'maya').priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'She loves the new job.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'Ask about the team offsite.');
+  await close();
+
+  expect(added(store(), before)).toEqual([expect.objectContaining({ personId: 'maya', note: 'She loves the new job.' })]);
+  expect(person(store(), 'maya').priorContext).toBe(`${prior}\nAsk about the team offsite.`);
+});
+
+test('log mode closed with no answers records no Conversation', async () => {
+  const { store } = await renderCheck('jordan', { at: '/check/jordan' });
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await close();
+
+  expect(added(store(), before)).toEqual([]);
+});
+
+test('log mode closed with one answer records the Conversation and keeps the answer', async () => {
+  const { store } = await renderCheck('jordan', { at: '/check/jordan' });
+  const before = store().conversations.length;
+  const prior = person(store(), 'jordan').priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'Ask about the analytics role.');
+  await close();
+
+  expect(added(store(), before)).toEqual([expect.objectContaining({ personId: 'jordan', date: store().today, note: '' })]);
+  expect(person(store(), 'jordan').priorContext).toBe(`${prior}\nAsk about the analytics role.`);
+});
+
+test('undo after a Recap removes the Conversation and restores the earlier Prior context', async () => {
+  const { store } = await renderCheck('maya');
+  const before = store().conversations.length;
+  const prior = person(store(), 'maya').priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'She loves the new job.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'Ask about the team offsite.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await act(() => store().undo());
+
+  expect(added(store(), before)).toEqual([]);
+  expect(person(store(), 'maya').priorContext).toBe(prior);
 });

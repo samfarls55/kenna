@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -15,7 +15,8 @@ const QUESTIONS = ['What did you talk about?', 'Anything to remember for next ti
  * The Recap after a Conversation: two questions, one per step, each skippable. The
  * check dialog opens it with `conversationId`, the Conversation it recorded at Yes.
  * Without one it logs a Conversation that happened elsewhere (an inbound call,
- * FaceTime from another app), recorded at Save.
+ * FaceTime from another app), recorded at Save. Closing the sheet partway keeps any
+ * answer with text, recording the logged Conversation if need be.
  */
 export default function CheckSheet() {
   const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
@@ -25,6 +26,10 @@ export default function CheckSheet() {
   // Prior context runs past three lines, and whether the User opened it up.
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // Swiping the sheet away unmounts it; this saves what the User typed unless Save already ran.
+  const saved = useRef(false);
+  const close = useRef<() => void>(undefined);
+  useEffect(() => () => close.current?.(), []);
 
   const person = people.find((p) => p.id === id);
   if (!person) return null;
@@ -32,14 +37,22 @@ export default function CheckSheet() {
   const question = QUESTIONS[step];
   const last = step === 1;
 
+  const save = (final: string[]) => {
+    saved.current = true;
+    editConversation(recorded ?? confirmConversation(person.id), final[0]);
+    addPriorContext(person.id, final[1]);
+  };
+  close.current = () => {
+    if (!saved.current && answers.some((a) => a.trim())) save(answers);
+  };
+
   const advance = (final: string[]) => {
     if (!last) {
       setAnswers(final);
       setStep(1);
       return;
     }
-    editConversation(recorded ?? confirmConversation(person.id), final[0]);
-    addPriorContext(person.id, final[1]);
+    save(final);
     router.canGoBack() ? router.back() : router.replace('/');
   };
 
