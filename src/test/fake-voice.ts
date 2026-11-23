@@ -4,7 +4,8 @@ import type { Listener, Voice } from '@/voice';
 
 /**
  * A Voice for tests. Choose whether it's available, whether permission is granted, and
- * how cleanup behaves; then speak into it with `interim` and `final` while it's listening.
+ * how cleanup behaves; then speak into it with `interim` while it's listening. Like the
+ * device, it settles the words with `final` once the User stops.
  */
 export function fakeVoice({
   available = false,
@@ -12,15 +13,17 @@ export function fakeVoice({
   cleanUp = async (text: string) => text,
 }: { available?: boolean; permission?: boolean; cleanUp?: (text: string) => Promise<string> } = {}) {
   let listener: Listener | undefined;
+  let stopped = false;
 
   const voice: Voice = {
     available,
     requestPermission: async () => permission,
     start: (l) => {
       listener = l;
+      stopped = false;
     },
     stop: () => {
-      listener = undefined;
+      stopped = true;
     },
     cleanUp,
   };
@@ -33,8 +36,11 @@ export function fakeVoice({
 
   return {
     voice,
-    listening: () => listener !== undefined,
+    listening: () => listener !== undefined && !stopped,
     interim: (transcript: string) => hear((l) => l.onInterim(transcript)),
-    final: (transcript: string) => hear((l) => l.onFinal(transcript)),
+    final: async (transcript: string) => {
+      await hear((l) => l.onFinal(transcript));
+      listener = undefined;
+    },
   };
 }

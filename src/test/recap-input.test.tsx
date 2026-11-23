@@ -67,3 +67,61 @@ test('the next Recap opens in whichever mode the User switched to last', async (
   expect(screen.getByRole('button', { name: 'Start talking' })).toBeOnTheScreen();
   expect(screen.getByLabelText(TALKED)).toHaveProp('autoFocus', false);
 });
+
+test('tapping the mic talks into the answer, and tapping it again adds to the end', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  expect(talk.listening()).toBe(true);
+  await talk.interim('Caught up on');
+  expect(screen.getByLabelText(TALKED)).toHaveDisplayValue('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop talking' }));
+  expect(talk.listening()).toBe(false);
+  await talk.final('Caught up on the analytics role.');
+  expect(screen.getByLabelText(TALKED)).toHaveDisplayValue('Caught up on the analytics role.');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Starts in');
+  expect(screen.getByLabelText(TALKED)).toHaveDisplayValue('Caught up on the analytics role. Starts in');
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop talking' }));
+  await talk.final('Starts in March.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  expect(store().conversations.at(-1)).toEqual(
+    expect.objectContaining({ personId: 'jordan', note: 'Caught up on the analytics role. Starts in March.' }),
+  );
+});
+
+test('an edited transcript is what gets saved', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+  const prior = store().people.find((p) => p.id === 'jordan')!.priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop talking' }));
+  await talk.final('Ask how Marco is settling in.');
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'Ask how Marko is settling in.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  expect(store().people.find((p) => p.id === 'jordan')!.priorContext).toBe(`${prior}\nAsk how Marko is settling in.`);
+});
+
+test('denied permission switches the Recap to the keyboard, and the next Recap stays there', async () => {
+  const talk = fakeVoice({ available: true, permission: false });
+  await renderCheck('maya', { voice: talk.voice });
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  expect(talk.listening()).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+
+  await act(() => router.push('/check/jordan'));
+  expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
+  expect(screen.getByLabelText(TALKED)).toHaveProp('autoFocus', true);
+});

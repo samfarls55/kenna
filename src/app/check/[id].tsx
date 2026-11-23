@@ -13,6 +13,9 @@ import { useVoice } from '@/voice';
 
 const QUESTIONS = ['What did you talk about?', 'Anything to remember for next time?'] as const;
 
+/** New speech goes on the end of what's already there. */
+const addTo = (answer: string, speech: string) => [answer.trimEnd(), speech.trim()].filter(Boolean).join(' ');
+
 /**
  * The Recap after a Conversation: two questions, one per step, each skippable. The
  * check dialog opens it with `conversationId`, the Conversation it recorded at Yes.
@@ -28,6 +31,11 @@ export default function CheckSheet() {
   const field = useRef<TextInputInstance>(null);
   const [step, setStep] = useState<0 | 1>(0);
   const [answers, setAnswers] = useState(['', '']);
+  // The words heard so far while the mic is on; undefined when it's off.
+  const [heard, setHeard] = useState<string>();
+  // Whether the current listening session still owns the answer. Leaving the step or the
+  // sheet ends it, so words the device settles afterwards are dropped.
+  const live = useRef(false);
   // Prior context runs past three lines, and whether the User opened it up.
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -41,6 +49,19 @@ export default function CheckSheet() {
 
   const question = QUESTIONS[step];
   const last = step === 1;
+  const listening = heard !== undefined;
+  const shown = listening ? addTo(answers[step], heard) : answers[step];
+  const current = step === 0 ? [shown, answers[1]] : [answers[0], shown];
+
+  // Keeps what was heard so far and turns the mic off, before the step or the sheet goes.
+  const settle = () => {
+    if (!live.current) return current;
+    live.current = false;
+    voice.stop();
+    setHeard(undefined);
+    setAnswers(current);
+    return current;
+  };
 
   const save = (final: string[]) => {
     saved.current = true;
@@ -48,12 +69,31 @@ export default function CheckSheet() {
     addPriorContext(person.id, final[1]);
   };
   close.current = () => {
-    if (!saved.current && answers.some((a) => a.trim())) save(answers);
+    const final = settle();
+    if (!saved.current && final.some((a) => a.trim())) save(final);
   };
 
-  // Without on-device voice, the mic hands over to the keyboard and its dictation key.
-  const talk = () => {
-    if (!voice.available) field.current?.focus();
+  // Tap to start, tap to stop; the settled words go on the end of the answer. Without
+  // on-device voice, the mic hands over to the keyboard and its dictation key. If the
+  // User says no, or the phone can't listen on-device, the Recap stays on the keyboard.
+  const talk = async () => {
+    if (!voice.available) return field.current?.focus();
+    if (listening) return voice.stop();
+    if (!(await voice.requestPermission())) return setInputMode('keyboard');
+    const s = step;
+    live.current = true;
+    setHeard('');
+    voice.start({
+      onInterim: (transcript) => {
+        if (live.current) setHeard(transcript);
+      },
+      onFinal: (transcript) => {
+        if (!live.current) return;
+        live.current = false;
+        setHeard(undefined);
+        setAnswers((a) => a.map((answer, i) => (i === s ? addTo(answer, transcript) : answer)));
+      },
+    });
   };
 
   const advance = (final: string[]) => {
@@ -101,7 +141,8 @@ export default function CheckSheet() {
         </Text>
         <TextField
           ref={field}
-          value={answers[step]}
+          value={shown}
+          editable={!listening}
           onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
           multiline
           autoFocus={inputMode === 'keyboard'}
@@ -112,16 +153,19 @@ export default function CheckSheet() {
           {inputMode === 'voice' && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Start talking"
+              accessibilityLabel={listening ? 'Stop talking' : 'Start talking'}
               onPress={talk}
-              style={({ pressed }) => [styles.mic, pressed && styles.pressed]}>
-              <Microphone size={36} color={c.text} />
+              style={({ pressed }) => [styles.mic, listening && styles.main, pressed && styles.pressed]}>
+              <Microphone size={36} color={listening ? c.onAccent : c.text} weight={listening ? 'fill' : 'regular'} />
             </Pressable>
           )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={inputMode === 'voice' ? 'Type instead' : 'Talk instead'}
-            onPress={() => setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice')}
+            onPress={() => {
+              settle();
+              setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice');
+            }}
             hitSlop={spacing.sm}
             style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
             {inputMode === 'voice' ? <Keyboard size={24} color={c.text} /> : <Microphone size={24} color={c.text} />}
@@ -130,7 +174,10 @@ export default function CheckSheet() {
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => advance(step === 0 ? ['', answers[1]] : [answers[0], ''])}
+            onPress={() => {
+              const final = settle();
+              advance(step === 0 ? ['', final[1]] : [final[0], '']);
+            }}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
             <Text variant="headline" style={styles.dim}>
               Skip
@@ -138,7 +185,7 @@ export default function CheckSheet() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => advance(answers)}
+            onPress={() => advance(settle())}
             style={({ pressed }) => [styles.action, styles.main, pressed && styles.pressed]}>
             <Text variant="headline" style={styles.onAccent}>
               {last ? 'Save' : 'Next'}

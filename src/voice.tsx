@@ -1,4 +1,6 @@
+import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 import { createContext, use } from 'react';
+import type { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
 /** What the User hears back while talking: words so far, then the settled words when they stop. */
 export type Listener = {
@@ -13,7 +15,7 @@ export type Listener = {
 export type Voice = {
   /** Whether on-device recognition and cleanup can run. Decided once, at startup. */
   available: boolean;
-  /** Asks for microphone and speech permission; true when granted. */
+  /** Asks for microphone and speech permission; true when granted and the phone can recognise speech on-device. */
   requestPermission: () => Promise<boolean>;
   start: (listener: Listener) => void;
   stop: () => void;
@@ -30,9 +32,56 @@ const keyboardOnly: Voice = {
   cleanUp: async (text) => text,
 };
 
-// The native adapters (#14 speech, #15 cleanup) are picked here, by checking with
-// `requireOptionalNativeModule` from `expo` whether their modules are in the build.
-const deviceVoice: Voice = keyboardOnly;
+/**
+ * Speech through Apple's recognizer, on the phone only: audio never goes to a server.
+ * It listens until stopped, sending the words so far, and settles them once it ends.
+ */
+function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
+  let subscriptions: EventSubscription[] = [];
+  const unsubscribe = () => {
+    for (const s of subscriptions) s.remove();
+    subscriptions = [];
+  };
+
+  return {
+    available: true,
+    requestPermission: async () =>
+      recognizer.supportsOnDeviceRecognition() && (await recognizer.requestPermissionsAsync()).granted,
+    start: (listener) => {
+      unsubscribe();
+      // Continuous recognition settles each utterance as it goes; the words so far are
+      // those plus whatever the current utterance has heard.
+      let settled = '';
+      let pending = '';
+      const sofar = () => [settled, pending].filter(Boolean).join(' ');
+      subscriptions = [
+        recognizer.addListener('result', ({ isFinal, results }) => {
+          const transcript = results[0]?.transcript.trim() ?? '';
+          if (isFinal) {
+            settled = [settled, transcript].filter(Boolean).join(' ');
+            pending = '';
+          } else {
+            pending = transcript;
+          }
+          listener.onInterim(sofar());
+        }),
+        // Fires after stop, after an error, or when there was nothing to hear.
+        recognizer.addListener('end', () => {
+          unsubscribe();
+          listener.onFinal(sofar());
+        }),
+      ];
+      recognizer.start({ requiresOnDeviceRecognition: true, interimResults: true, continuous: true });
+    },
+    stop: () => recognizer.stop(),
+    cleanUp: async (text) => text,
+  };
+}
+
+// Expo Go doesn't have the native module, so the package is only reached through it when
+// the development build does. #15 adds the cleanup model's module the same way.
+const recognizer = requireOptionalNativeModule<typeof ExpoSpeechRecognitionModule>('ExpoSpeechRecognition');
+const deviceVoice: Voice = recognizer ? speech(recognizer) : keyboardOnly;
 
 const VoiceContext = createContext<Voice>(deviceVoice);
 
