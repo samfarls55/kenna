@@ -1,0 +1,2 @@
+# patch-package applies these to LF sources, so keep them LF on every checkout.
+*.patch text eol=lf
