@@ -6,6 +6,8 @@ import CheckSheet from '@/app/check/[id]';
 import ConversationSheet from '@/app/conversation/[id]';
 import { CheckDialog } from '@/components/check-dialog';
 import { StoreProvider, useStore } from '@/store';
+import { fakeVoice } from '@/test/fake-voice';
+import { VoiceProvider, type Voice } from '@/voice';
 
 type Store = ReturnType<typeof useStore>;
 
@@ -16,8 +18,14 @@ type Store = ReturnType<typeof useStore>;
  *
  * With `at`, nothing asks: the router opens straight on that URL, such as `/check/<id>`
  * to log a Conversation the way the Person screen does.
+ *
+ * `voice` swaps in a fake Voice (`fakeVoice()` in `src/test/fake-voice.ts`); by default it's
+ * unavailable, as in Expo Go.
  */
-export async function renderCheck(personId: string, { at }: { at?: string } = {}) {
+export async function renderCheck(
+  personId: string,
+  { at, voice = fakeVoice().voice }: { at?: string; voice?: Voice } = {},
+) {
   let latest: Store | undefined;
 
   function StoreProbe() {
@@ -28,11 +36,13 @@ export async function renderCheck(personId: string, { at }: { at?: string } = {}
   function Layout() {
     const [asking, setAsking] = useState<string | undefined>(at ? undefined : personId);
     return (
-      <StoreProvider>
-        <StoreProbe />
-        <CheckDialog personId={asking} onAnswer={() => setAsking(undefined)} />
-        <Slot />
-      </StoreProvider>
+      <VoiceProvider value={voice}>
+        <StoreProvider>
+          <StoreProbe />
+          <CheckDialog personId={asking} onAnswer={() => setAsking(undefined)} />
+          <Slot />
+        </StoreProvider>
+      </VoiceProvider>
     );
   }
 
