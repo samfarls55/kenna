@@ -83,3 +83,55 @@ test('an ordinary error, like hearing nothing, just ends listening', async () =>
   expect(l.onFinal).toHaveBeenCalledWith('');
   expect(l.onUnavailable).not.toHaveBeenCalled();
 });
+
+test('asks for the phone’s language and region only, the form the recognizer’s locales are listed in', async () => {
+  const voice = await deviceVoice();
+  jest.mocked(Intl.DateTimeFormat.prototype.resolvedOptions).mockReturnValueOnce({
+    ...new Intl.DateTimeFormat().resolvedOptions(),
+    locale: 'zh-Hant-TW-u-hc-h12',
+  });
+  voice.start(listener());
+
+  expect(mockRecognizer.start).toHaveBeenLastCalledWith(expect.objectContaining({ lang: 'zh-TW' }));
+});
+
+test('an error meaning the phone can’t listen ends listening even when no end follows', async () => {
+  const voice = await deviceVoice();
+  const l = listener();
+  voice.start(l);
+
+  // Native start sends this when it can't begin, and never ends.
+  mockRecognizer.emit('error', { error: 'not-allowed', message: '' });
+  expect(l.onFinal).toHaveBeenCalledTimes(1);
+  expect(l.onFinal).toHaveBeenCalledWith('');
+  expect(l.onUnavailable).toHaveBeenCalledTimes(1);
+
+  mockRecognizer.emit('end');
+  expect(l.onFinal).toHaveBeenCalledTimes(1);
+  expect(l.onUnavailable).toHaveBeenCalledTimes(1);
+});
+
+test('stopping before the recognizer has started stops it again once it does', async () => {
+  const voice = await deviceVoice();
+  const l = listener();
+  voice.start(l);
+  mockRecognizer.stop.mockClear();
+
+  // On first use native is still creating the recognizer, so stop ends at once.
+  voice.stop();
+  mockRecognizer.emit('end');
+  mockRecognizer.emit('start');
+
+  expect(l.onFinal).toHaveBeenCalledTimes(1);
+  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
+});
+
+test('a recognizer starting for the current session keeps listening', async () => {
+  const voice = await deviceVoice();
+  voice.start(listener());
+  mockRecognizer.stop.mockClear();
+
+  mockRecognizer.emit('start');
+
+  expect(mockRecognizer.stop).not.toHaveBeenCalled();
+});

@@ -52,6 +52,13 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
     for (const s of subscriptions) s.remove();
     subscriptions = [];
   };
+  // Whether a session is listening. Stopping on first use, while native is still creating
+  // the recognizer, ends the session at once and the recognizer starts listening anyway,
+  // with nobody to hear it; so stop it again.
+  let live = false;
+  recognizer.addListener('start', () => {
+    if (!live) recognizer.stop();
+  });
 
   return {
     available: true,
@@ -60,12 +67,19 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
       recognizer.supportsOnDeviceRecognition() && (await recognizer.requestMicrophonePermissionsAsync()).granted,
     start: (listener) => {
       unsubscribe();
+      live = true;
       // Continuous recognition settles each utterance as it goes; the words so far are
       // those plus whatever the current utterance has heard.
       let settled = '';
       let pending = '';
-      let unavailable = false;
       const sofar = () => [settled, pending].filter(Boolean).join(' ');
+      const finish = (unavailable: boolean) => {
+        if (!live) return;
+        live = false;
+        unsubscribe();
+        listener.onFinal(sofar());
+        if (unavailable) listener.onUnavailable();
+      };
       subscriptions = [
         recognizer.addListener('result', ({ isFinal, results }) => {
           const transcript = results[0]?.transcript.trim() ?? '';
@@ -77,20 +91,20 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
           }
           listener.onInterim(sofar());
         }),
+        // Native can send these with no end after, such as when it can't begin at all.
         recognizer.addListener('error', ({ error }) => {
-          unavailable = UNAVAILABLE.includes(error);
+          if (UNAVAILABLE.includes(error)) finish(true);
         }),
-        // Fires after stop, after an error, or when there was nothing to hear.
-        recognizer.addListener('end', () => {
-          unsubscribe();
-          listener.onFinal(sofar());
-          if (unavailable) listener.onUnavailable();
-        }),
+        // Fires after stop, after any other error, or when there was nothing to hear.
+        recognizer.addListener('end', () => finish(false)),
       ];
       // `supportsOnDeviceRecognition()` checks the recognizer for the phone's own locale, so
-      // listen in that one too; the module only keeps audio on the phone when the two match.
+      // listen in that one too. The module matches it exactly against Apple's list, which
+      // has language and region only (`en-US`), so drop scripts and extensions.
+      const [language, ...subtags] = Intl.DateTimeFormat().resolvedOptions().locale.split('-');
+      const region = subtags.find((tag) => /^([A-Z]{2}|\d{3})$/.test(tag));
       recognizer.start({
-        lang: Intl.DateTimeFormat().resolvedOptions().locale,
+        lang: region ? `${language}-${region}` : language,
         requiresOnDeviceRecognition: true,
         interimResults: true,
         continuous: true,
