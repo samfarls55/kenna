@@ -7,6 +7,7 @@ Soft, calm, and personal, but not feminine. One warm accent on paper and ink. Ke
 - `src/theme/` holds every color, spacing step, radius, text style, and motion value. Don't put hex values, font sizes, or spacing numbers anywhere else.
 - `src/components/` holds pieces used on two or more screens. A piece starts inside its screen and moves here when a second screen needs it.
 - `Text` (`@/components/text`) and `TextField` (`@/components/text-field`) replace React Native's `Text` and `TextInput`. Never import those two from `react-native` in a screen.
+- `Scroll` (`@/components/scroll`) replaces `ScrollView`. A screen scrolls only when its content doesn't fit: never let one that fits drag or bounce.
 - Use native controls (`@expo/ui`, `Switch`, sheets, menus, date pickers) as they come. Don't restyle them beyond the accent tint.
 
 ## Color
