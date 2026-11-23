@@ -261,3 +261,20 @@ test('a second tap on Save records one Conversation', async () => {
 
   expect(store().conversations.slice(before)).toHaveLength(1);
 });
+
+test('Save while talking, then closing the sheet before the last words settle, leaves the screen underneath alone', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/conversation/c1', voice: talk.voice });
+  await act(() => router.push('/check/jordan'));
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Ask about');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await act(() => router.back());
+  await talk.final('Ask about the analytics role.');
+
+  expect(screen).toHavePathname('/conversation/c1');
+  expect(store().conversations.slice(before)).toHaveLength(1);
+});

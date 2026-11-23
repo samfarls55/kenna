@@ -154,6 +154,8 @@ export default function CheckSheet() {
     }
     if (saved.current) return;
     void save(final);
+    // Swiped away while the mic settled: the sheet has already gone, so going back would leave the screen beneath.
+    if (here.current === undefined) return;
     router.canGoBack() ? router.back() : router.replace('/');
   };
 
