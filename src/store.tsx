@@ -28,6 +28,8 @@ type Store = State & {
   editConversation: (id: string, note: string) => void;
   deleteConversation: (id: string) => void;
   editPriorContext: (personId: string, priorContext: string) => void;
+  /** Adds to the end of a Person's Prior context on a new line. Never replaces it; empty text changes nothing. */
+  addPriorContext: (personId: string, text: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
   /** Changes a Label's Rhythm. People with their own Rhythm keep it. */
@@ -102,6 +104,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...s,
         people: s.people.map((p) => (p.id === personId ? { ...p, priorContext: priorContext.trim() } : p)),
       })),
+    addPriorContext: (personId, text) => {
+      const added = text.trim();
+      if (!added) return;
+      setState((s) => ({
+        ...s,
+        people: s.people.map((p) =>
+          p.id === personId ? { ...p, priorContext: p.priorContext ? `${p.priorContext}
+${added}` : added } : p,
+        ),
+      }));
+    },
     setPhone: (personId, phone) =>
       setState((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, phone } : p)) })),
     snooze: (personId, until) =>

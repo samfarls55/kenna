@@ -1,79 +1,126 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Button } from '@/components/button';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
-import { callName } from '@/domain/people';
 import { useStore } from '@/store';
+import { colors, motion, radius, spacing } from '@/theme';
+
+const QUESTIONS = ['What did you talk about?', 'Anything to remember for next time?'] as const;
 
 /**
- * Capture after a Conversation. The check dialog opens it with `conversationId`,
- * the Conversation it just recorded at Yes. Without one, it logs a Conversation
- * that happened elsewhere (an inbound call, FaceTime from another app); nothing is
- * recorded until Save.
+ * The Recap after a Conversation: two questions, one per step, each skippable. The
+ * check dialog opens it with `conversationId`, the Conversation it recorded at Yes.
+ * Without one it logs a Conversation that happened elsewhere (an inbound call,
+ * FaceTime from another app), recorded at Save.
  */
 export default function CheckSheet() {
   const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
-  const { people, confirmConversation, editConversation, editPriorContext } = useStore();
-  const [note, setNote] = useState('');
-  // Prior context being edited in place; undefined while it's only shown.
-  const [context, setContext] = useState<string>();
+  const { people, confirmConversation, editConversation, addPriorContext } = useStore();
+  const [step, setStep] = useState<0 | 1>(0);
+  const [answers, setAnswers] = useState(['', '']);
+  // Prior context runs past three lines, and whether the User opened it up.
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const person = people.find((p) => p.id === id);
   if (!person) return null;
-  const name = callName(person.name);
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const question = QUESTIONS[step];
+  const last = step === 1;
+
+  const advance = (final: string[]) => {
+    if (!last) {
+      setAnswers(final);
+      setStep(1);
+      return;
+    }
+    editConversation(recorded ?? confirmConversation(person.id), final[0]);
+    addPriorContext(person.id, final[1]);
+    router.canGoBack() ? router.back() : router.replace('/');
+  };
 
   return (
     <View style={styles.sheet}>
-      <Text accessibilityRole="header">What did you talk about?</Text>
-      {context !== undefined ? (
+      <Scroll style={styles.above} contentContainerStyle={styles.aboveContent}>
+        {last && person.priorContext !== '' && (
+          <Animated.View entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.prior}>
+            <Text variant="callout" numberOfLines={expanded ? undefined : 3} style={styles.dim}>
+              {person.priorContext}
+            </Text>
+            {/* Lays the full text out unseen, to tell whether three lines cut it short. */}
+            <Text
+              variant="callout"
+              testID="prior-context-measure"
+              aria-hidden
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 3)}
+              style={styles.measure}>
+              {person.priorContext}
+            </Text>
+            {long && !expanded && (
+              <Pressable accessibilityRole="button" onPress={() => setExpanded(true)} hitSlop={spacing.sm} style={styles.more}>
+                <Text variant="footnote" style={styles.dim}>
+                  more
+                </Text>
+              </Pressable>
+            )}
+          </Animated.View>
+        )}
+      </Scroll>
+      <Animated.View key={step} entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.ask}>
+        <Text variant="title" accessibilityRole="header">
+          {question}
+        </Text>
         <TextField
-          value={context}
-          onChangeText={setContext}
+          value={answers[step]}
+          onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
           multiline
           autoFocus
-          placeholder="What to remember next time"
-          style={styles.input}
-          accessibilityLabel={`Prior context for ${name}`}
+          placeholder="Dictate or type"
+          style={styles.field}
+          accessibilityLabel={question}
         />
-      ) : person.priorContext ? (
-        <>
-          <Text numberOfLines={3}>{person.priorContext}</Text>
-          <Button
-            label="Edit"
-            accessibilityLabel={`Edit Prior context for ${name}`}
-            onPress={() => setContext(person.priorContext)}
-          />
-        </>
-      ) : (
-        <Button label="Add what to remember next time" onPress={() => setContext('')} />
-      )}
-      <TextField
-        value={note}
-        onChangeText={setNote}
-        multiline
-        autoFocus={context === undefined}
-        placeholder="Dictate or type"
-        style={styles.input}
-        accessibilityLabel={`Note about ${name}`}
-      />
-      <Button
-        label={note.trim() || context !== undefined ? 'Save' : 'Save without a note'}
-        onPress={() => {
-          editConversation(recorded ?? confirmConversation(person.id), note);
-          if (context !== undefined) editPriorContext(person.id, context);
-          close();
-        }}
-      />
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => advance(step === 0 ? ['', answers[1]] : [answers[0], ''])}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <Text variant="headline" style={styles.dim}>
+              Skip
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => advance(answers)}
+            style={({ pressed }) => [styles.action, styles.main, pressed && styles.pressed]}>
+            <Text variant="headline" style={styles.onAccent}>
+              {last ? 'Save' : 'Next'}
+            </Text>
+          </Pressable>
+        </View>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, padding: 16, gap: 12 },
-  input: { minHeight: 96, padding: 8, borderWidth: 1, textAlignVertical: 'top' },
+  sheet: { flex: 1, backgroundColor: colors.background },
+  above: { flex: 1 },
+  aboveContent: { padding: spacing.md, paddingTop: spacing.lg },
+  prior: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: colors.surface },
+  measure: { position: 'absolute', left: spacing.md, right: spacing.md, opacity: 0 },
+  more: { alignSelf: 'flex-start' },
+  dim: { color: colors.secondaryText },
+  ask: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
+  field: { minHeight: 96, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderCurve: 'continuous' },
+  main: { backgroundColor: colors.accent },
+  onAccent: { color: colors.onAccent },
+  pressed: { opacity: 0.6 },
 });
