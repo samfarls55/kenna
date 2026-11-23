@@ -39,6 +39,9 @@ export default function CheckSheet() {
   // The answers with the mic's last words in, while it settles. Every action that turns
   // the mic off, closing the sheet too, waits on this same one, so the words land once.
   const settling = useRef<Promise<string[]>>(undefined);
+  // The step the User skipped: its answer, with any words the mic settles into it, is
+  // dropped, even when the sheet closes while they settle.
+  const skipped = useRef<0 | 1>(undefined);
   // Set while an action waits for the mic to settle, so a second tap does nothing.
   const waiting = useRef(false);
   // Set while the microphone prompt is up, so a second tap on the mic does nothing.
@@ -109,12 +112,14 @@ export default function CheckSheet() {
     });
     return settling.current;
   };
+  const kept = async () => (await settle()).map((answer, i) => (i === skipped.current ? '' : answer));
 
   // Runs an action with the settled answers. A second tap while it waits does nothing.
-  const settled = (action: (final: string[]) => void) => () => {
+  const settled = (action: (final: string[]) => void, skip = false) => () => {
     if (waiting.current) return;
     waiting.current = true;
-    void settle().then((final) => {
+    if (skip) skipped.current = step;
+    void kept().then((final) => {
       waiting.current = false;
       action(final);
     });
@@ -132,7 +137,7 @@ export default function CheckSheet() {
     saveRecap(conversation, note, next);
   };
   close.current = async () => {
-    const final = await settle();
+    const final = await kept();
     if (!saved.current && final.some((a) => a.trim())) await save(final);
   };
 
@@ -253,7 +258,7 @@ export default function CheckSheet() {
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={settled((final) => advance(step === 0 ? ['', final[1]] : [final[0], '']))}
+            onPress={settled(advance, true)}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
             <Text variant="headline" style={styles.dim}>
               Skip

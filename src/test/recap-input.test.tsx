@@ -311,3 +311,18 @@ test('a second tap on the mic while the permission prompt is up starts listening
   expect(start).toHaveBeenCalledTimes(1);
   expect(talk.listening()).toBe(true);
 });
+
+test('Skip while talking, then closing the sheet before the last words settle, keeps nothing of the skipped answer', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('maya', { voice: talk.voice });
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Never mind');
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await act(() => router.replace('/'));
+  await talk.final('Never mind.');
+
+  expect(store().conversations.slice(before)).toEqual([expect.objectContaining({ personId: 'maya', note: '' })]);
+});
