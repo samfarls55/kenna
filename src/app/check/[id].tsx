@@ -121,11 +121,20 @@ export default function CheckSheet() {
 
   // Tap to start, tap to stop; the settled words go on the end of the answer. Without
   // on-device voice, the mic hands over to the keyboard and its dictation key. If the
-  // User says no, or the phone can't listen on-device, the Recap stays on the keyboard.
-  const talk = async () => {
+  // User says no, the prompt fails, or the phone can't listen on-device, the Recap stays on the keyboard.
+  const talk = () => {
     if (!voice.available) return field.current?.focus();
     if (listening) return voice.stop();
-    if (!(await voice.requestPermission())) return setInputMode('keyboard');
+    void voice
+      .requestPermission()
+      .catch(() => false)
+      .then((granted) => {
+        if (granted) listen();
+        else setInputMode('keyboard');
+      });
+  };
+
+  const listen = () => {
     if (here.current !== step) return;
     let words!: (transcript: string) => void;
     const s = { step, words: new Promise<string>((resolve) => (words = resolve)) };

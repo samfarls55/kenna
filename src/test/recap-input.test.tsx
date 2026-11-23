@@ -251,13 +251,16 @@ test('switching back to talking puts the keyboard away', async () => {
   expect(blur).toHaveBeenCalled();
 });
 
-test('a second tap on Save records one Conversation', async () => {
-  const { store } = await renderCheck('jordan', { at: '/check/jordan' });
+test('a second tap on Save, while the first waits for the last words, records one Conversation', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
   const before = store().conversations.length;
 
   await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-  const save = screen.getByRole('button', { name: 'Save' });
-  await Promise.all([fireEvent.press(save), fireEvent.press(save)]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await talk.final('Ask about the analytics role.');
 
   expect(store().conversations.slice(before)).toHaveLength(1);
 });
@@ -277,4 +280,15 @@ test('Save while talking, then closing the sheet before the last words settle, l
 
   expect(screen).toHavePathname('/conversation/c1');
   expect(store().conversations.slice(before)).toHaveLength(1);
+});
+
+test('a permission request that fails counts as a no and moves the Recap to the keyboard', async () => {
+  const talk = fakeVoice({ available: true });
+  talk.voice.requestPermission = () => Promise.reject(new Error('The prompt failed'));
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(talk.listening()).toBe(false);
 });
