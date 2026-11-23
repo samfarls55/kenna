@@ -63,10 +63,16 @@ export default function CheckSheet() {
     return current;
   };
 
-  const save = (final: string[]) => {
+  // Records the Conversation now and the cleaned-up answers once the model is done, so
+  // the sheet can go right away. A failed cleanup keeps what the User said.
+  const save = async (final: string[]) => {
     saved.current = true;
-    editConversation(recorded ?? confirmConversation(person.id), final[0]);
-    addPriorContext(person.id, final[1]);
+    const conversation = recorded ?? confirmConversation(person.id);
+    const [note, next] = await Promise.all(
+      final.map((answer) => (answer.trim() ? voice.cleanUp(answer).catch(() => answer) : answer)),
+    );
+    editConversation(conversation, note);
+    addPriorContext(person.id, next);
   };
   close.current = () => {
     const final = settle();

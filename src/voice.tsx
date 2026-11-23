@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
+import { ExpoLocalLlmModule, generate } from 'expo-local-llm';
 import { createContext, use } from 'react';
 import type { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
@@ -13,13 +14,16 @@ export type Listener = {
  * note cleanup exist. Everything else reads `available` and never asks about the build.
  */
 export type Voice = {
-  /** Whether on-device recognition and cleanup can run. Decided once, at startup. */
+  /** Whether on-device speech recognition can run. Decided once, at startup. */
   available: boolean;
   /** Asks for microphone and speech permission; true when granted and the phone can recognise speech on-device. */
   requestPermission: () => Promise<boolean>;
   start: (listener: Listener) => void;
   stop: () => void;
-  /** Returns the text tidied up, or unchanged when cleanup is unavailable or fails. */
+  /**
+   * Returns the text tidied up by Apple's on-device model, or unchanged when the phone has
+   * no model. It can reject; the Recap then keeps the text as the User left it.
+   */
   cleanUp: (text: string) => Promise<string>;
 };
 
@@ -74,14 +78,24 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
       recognizer.start({ requiresOnDeviceRecognition: true, interimResults: true, continuous: true });
     },
     stop: () => recognizer.stop(),
-    cleanUp: async (text) => text,
+    cleanUp: keyboardOnly.cleanUp,
   };
 }
 
-// Expo Go doesn't have the native module, so the package is only reached through it when
-// the development build does. #15 adds the cleanup model's module the same way.
+const CLEANUP = `You tidy up a note someone dictated. Fix punctuation and capitals, and remove filler words and false starts.
+Keep their words and meaning. Add nothing. Reply with the note only, as plain text.`;
+
+/** Apple's Foundation Models, on the phone only. An empty reply keeps the original. */
+const cleanUp = async (text: string) => (await generate(text, { instructions: CLEANUP, options: { temperature: 0 } })).trim() || text;
+
+// Expo Go doesn't have the native modules, so the packages are only reached through them
+// when the development build does. Speech and cleanup are checked apart: cleanup runs
+// whenever Apple Intelligence is on (iOS 26+), even if on-device speech isn't there.
 const recognizer = requireOptionalNativeModule<typeof ExpoSpeechRecognitionModule>('ExpoSpeechRecognition');
-const deviceVoice: Voice = recognizer ? speech(recognizer) : keyboardOnly;
+const deviceVoice: Voice = {
+  ...(recognizer ? speech(recognizer) : keyboardOnly),
+  ...(ExpoLocalLlmModule?.getAvailability() === 'available' && { cleanUp }),
+};
 
 const VoiceContext = createContext<Voice>(deviceVoice);
 
