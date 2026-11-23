@@ -292,3 +292,22 @@ test('a permission request that fails counts as a no and moves the Recap to the 
   expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
   expect(talk.listening()).toBe(false);
 });
+
+test('a second tap on the mic while the permission prompt is up starts listening once', async () => {
+  let grant!: (granted: boolean) => void;
+  const talk = fakeVoice({ available: true, permission: new Promise((resolve) => (grant = resolve)) });
+  const start = jest.spyOn(talk.voice, 'start');
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // The press waits on the permission prompt. Its act() closes a couple of microtasks
+  // later (timers don't run once the Recap has rendered), so let it before going on.
+  const pressed = fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await Promise.resolve();
+  await Promise.resolve();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await act(async () => grant(true));
+  await pressed;
+
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(talk.listening()).toBe(true);
+});

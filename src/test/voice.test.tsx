@@ -162,46 +162,57 @@ test('stopping before the recognizer can end, on first use, stops it again once 
   expect(l.onFinal).toHaveBeenCalledTimes(1);
 });
 
-test('a session started while an early-stopped one may still start waits until native has ended that one', async () => {
+test('a second start while native still has a session ends at once with nothing heard, and stop still turns the mic off', async () => {
   const voice = await deviceVoice();
   const first = listener();
-  voice.start(first);
-  voice.stop();
-  mockRecognizer.emit('end');
-  mockRecognizer.start.mockClear();
-  mockRecognizer.stop.mockClear();
-
   const second = listener();
+  voice.start(first);
   voice.start(second);
-  expect(mockRecognizer.start).not.toHaveBeenCalled();
 
-  // The first session's recognizer starts late; it's stopped, and its end isn't the second's.
-  mockRecognizer.emit('start');
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(1);
-  mockRecognizer.emit('end');
-  expect(second.onFinal).not.toHaveBeenCalled();
+  expect(second.onFinal).toHaveBeenCalledWith('');
   expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
 
-  mockRecognizer.emit('start');
-  mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up' }] });
+  voice.stop();
   expect(mockRecognizer.stop).toHaveBeenCalledTimes(1);
-  expect(second.onInterim).toHaveBeenLastCalledWith('Caught up');
+  mockRecognizer.emit('end');
+  expect(first.onFinal).toHaveBeenCalledTimes(1);
+  expect(second.onFinal).toHaveBeenCalledTimes(1);
 });
 
-test('stopping a session that is waiting for native to end the last one ends it with nothing heard', async () => {
+test('a tap after a late start, before native ends it, ends at once; the one after listens', async () => {
   const voice = await deviceVoice();
   voice.start(listener());
   voice.stop();
   mockRecognizer.emit('end');
+  // On first use the recognizer starts after it was stopped; it's stopped again.
+  mockRecognizer.emit('start');
+  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
   mockRecognizer.start.mockClear();
 
   const second = listener();
   voice.start(second);
-  voice.stop();
-  mockRecognizer.emit('start');
-  mockRecognizer.emit('end');
-
-  expect(second.onFinal).toHaveBeenCalledTimes(1);
   expect(second.onFinal).toHaveBeenCalledWith('');
   expect(mockRecognizer.start).not.toHaveBeenCalled();
+
+  mockRecognizer.emit('end');
+  const third = listener();
+  voice.start(third);
+  expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
+  mockRecognizer.emit('start');
+  mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up' }] });
+  expect(third.onInterim).toHaveBeenLastCalledWith('Caught up');
+  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
+});
+
+test('after an error meaning the phone can’t listen, with no end, the next tap listens', async () => {
+  const voice = await deviceVoice();
+  voice.start(listener());
+  mockRecognizer.emit('error', { error: 'not-allowed', message: '' });
+  mockRecognizer.start.mockClear();
+
+  const next = listener();
+  voice.start(next);
+
+  expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
+  expect(next.onFinal).not.toHaveBeenCalled();
 });

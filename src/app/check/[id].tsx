@@ -41,6 +41,8 @@ export default function CheckSheet() {
   const settling = useRef<Promise<string[]>>(undefined);
   // Set while an action waits for the mic to settle, so a second tap does nothing.
   const waiting = useRef(false);
+  // Set while the microphone prompt is up, so a second tap on the mic does nothing.
+  const asking = useRef(false);
   // The step on screen, or undefined once the sheet has gone; the mic checks it after asking for permission.
   const here = useRef<0 | 1>(undefined);
   // The keyboard's height while it's up. The sheet opens only at its large detent, flush
@@ -140,10 +142,13 @@ export default function CheckSheet() {
   const talk = () => {
     if (!voice.available) return field.current?.focus();
     if (listening) return voice.stop();
+    if (asking.current) return;
+    asking.current = true;
     void voice
       .requestPermission()
       .catch(() => false)
       .then((granted) => {
+        asking.current = false;
         if (granted) listen();
         else setInputMode('keyboard');
       });
