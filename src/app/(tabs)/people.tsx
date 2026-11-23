@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { dayDate, dueText, upcoming } from '@/domain/people';
 import { useStore } from '@/store';
@@ -10,7 +11,7 @@ export default function PeopleScreen() {
   const { people, conversations, today } = useStore();
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <Scroll contentContainerStyle={styles.content}>
       <Text accessibilityRole="header">People · {people.length}</Text>
       <Button label="Add people" onPress={() => router.push('/add-people')} />
       {people.length === 0 && <Text>No people yet</Text>}
@@ -31,7 +32,7 @@ export default function PeopleScreen() {
           </Pressable>
         );
       })}
-    </ScrollView>
+    </Scroll>
   );
 }
 
