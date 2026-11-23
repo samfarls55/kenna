@@ -5,7 +5,7 @@ import type { Listener, Voice } from '@/voice';
 /**
  * A Voice for tests. Choose whether it's available, whether permission is granted, and
  * how cleanup behaves; then speak into it with `interim` while it's listening. Like the
- * device, it settles the words with `final` once the User stops.
+ * device, it settles the words with `final` once the User stops, even after `stop`.
  */
 export function fakeVoice({
   available = false,
@@ -40,6 +40,14 @@ export function fakeVoice({
     interim: (transcript: string) => hear((l) => l.onInterim(transcript)),
     final: async (transcript: string) => {
       await hear((l) => l.onFinal(transcript));
+      listener = undefined;
+    },
+    /** The phone turns out unable to listen on-device, or isn't allowed to; it ends with nothing heard. */
+    unavailable: async () => {
+      await hear((l) => {
+        l.onFinal('');
+        l.onUnavailable();
+      });
       listener = undefined;
     },
   };

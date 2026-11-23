@@ -1,12 +1,15 @@
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 import { ExpoLocalLlmModule, generate } from 'expo-local-llm';
 import { createContext, use } from 'react';
-import type { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import type { ExpoSpeechRecognitionErrorCode, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
 /** What the User hears back while talking: words so far, then the settled words when they stop. */
 export type Listener = {
   onInterim: (transcript: string) => void;
+  /** Always comes once listening ends, even after `stop` or an error. */
   onFinal: (transcript: string) => void;
+  /** After `onFinal`, when the phone turned out unable to listen on-device, or isn't allowed to. */
+  onUnavailable: () => void;
 };
 
 /**
@@ -16,7 +19,7 @@ export type Listener = {
 export type Voice = {
   /** Whether on-device speech recognition can run. Decided once, at startup. */
   available: boolean;
-  /** Asks for microphone and speech permission; true when granted and the phone can recognise speech on-device. */
+  /** Asks for the microphone; true when granted and the phone can recognise speech on-device. */
   requestPermission: () => Promise<boolean>;
   start: (listener: Listener) => void;
   stop: () => void;
@@ -36,6 +39,9 @@ const keyboardOnly: Voice = {
   cleanUp: async (text) => text,
 };
 
+// Errors meaning the phone can't listen on-device or isn't allowed to; anything else just ends listening.
+const UNAVAILABLE: ExpoSpeechRecognitionErrorCode[] = ['not-allowed', 'service-not-allowed', 'language-not-supported'];
+
 /**
  * Speech through Apple's recognizer, on the phone only: audio never goes to a server.
  * It listens until stopped, sending the words so far, and settles them once it ends.
@@ -49,14 +55,16 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
 
   return {
     available: true,
+    // On-device recognition needs only the microphone, not Apple's speech permission.
     requestPermission: async () =>
-      recognizer.supportsOnDeviceRecognition() && (await recognizer.requestPermissionsAsync()).granted,
+      recognizer.supportsOnDeviceRecognition() && (await recognizer.requestMicrophonePermissionsAsync()).granted,
     start: (listener) => {
       unsubscribe();
       // Continuous recognition settles each utterance as it goes; the words so far are
       // those plus whatever the current utterance has heard.
       let settled = '';
       let pending = '';
+      let unavailable = false;
       const sofar = () => [settled, pending].filter(Boolean).join(' ');
       subscriptions = [
         recognizer.addListener('result', ({ isFinal, results }) => {
@@ -69,13 +77,24 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
           }
           listener.onInterim(sofar());
         }),
+        recognizer.addListener('error', ({ error }) => {
+          unavailable = UNAVAILABLE.includes(error);
+        }),
         // Fires after stop, after an error, or when there was nothing to hear.
         recognizer.addListener('end', () => {
           unsubscribe();
           listener.onFinal(sofar());
+          if (unavailable) listener.onUnavailable();
         }),
       ];
-      recognizer.start({ requiresOnDeviceRecognition: true, interimResults: true, continuous: true });
+      // `supportsOnDeviceRecognition()` checks the recognizer for the phone's own locale, so
+      // listen in that one too; the module only keeps audio on the phone when the two match.
+      recognizer.start({
+        lang: Intl.DateTimeFormat().resolvedOptions().locale,
+        requiresOnDeviceRecognition: true,
+        interimResults: true,
+        continuous: true,
+      });
     },
     stop: () => recognizer.stop(),
     cleanUp: keyboardOnly.cleanUp,

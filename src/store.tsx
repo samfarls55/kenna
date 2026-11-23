@@ -32,8 +32,12 @@ type Store = State & {
   editConversation: (id: string, note: string) => void;
   deleteConversation: (id: string) => void;
   editPriorContext: (personId: string, priorContext: string) => void;
-  /** Adds to the end of a Person's Prior context on a new line. Never replaces it; empty text changes nothing. */
-  addPriorContext: (personId: string, text: string) => void;
+  /**
+   * Writes a Recap's answers: the note onto its Conversation, and `next` on a new line at the end
+   * of the Person's Prior context (never replacing it; empty text adds nothing). Does nothing once
+   * the Conversation is gone, such as after the Save was undone.
+   */
+  saveRecap: (conversationId: string, note: string, next: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
   /** Changes a Label's Rhythm. People with their own Rhythm keep it. */
@@ -110,17 +114,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...s,
         people: s.people.map((p) => (p.id === personId ? { ...p, priorContext: priorContext.trim() } : p)),
       })),
-    addPriorContext: (personId, text) => {
-      const added = text.trim();
-      if (!added) return;
-      setState((s) => ({
-        ...s,
-        people: s.people.map((p) =>
-          p.id === personId ? { ...p, priorContext: p.priorContext ? `${p.priorContext}
-${added}` : added } : p,
-        ),
-      }));
-    },
+    saveRecap: (conversationId, note, next) =>
+      setState((s) => {
+        const conversation = s.conversations.find((c) => c.id === conversationId);
+        if (!conversation) return s;
+        const added = next.trim();
+        return {
+          ...s,
+          conversations: s.conversations.map((c) => (c.id === conversationId ? { ...c, note: note.trim() } : c)),
+          people: s.people.map((p) =>
+            p.id === conversation.personId && added
+              ? { ...p, priorContext: p.priorContext ? `${p.priorContext}\n${added}` : added }
+              : p,
+          ),
+        };
+      }),
     setPhone: (personId, phone) =>
       setState((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, phone } : p)) })),
     snooze: (personId, until) =>

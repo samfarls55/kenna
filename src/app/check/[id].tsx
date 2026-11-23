@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Keyboard, Microphone } from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Scroll } from '@/components/scroll';
@@ -25,7 +25,7 @@ const addTo = (answer: string, speech: string) => [answer.trimEnd(), speech.trim
  */
 export default function CheckSheet() {
   const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
-  const { people, confirmConversation, editConversation, addPriorContext, inputMode, setInputMode } = useStore();
+  const { people, confirmConversation, saveRecap, inputMode, setInputMode } = useStore();
   const voice = useVoice();
   const c = useColors();
   const field = useRef<TextInputInstance>(null);
@@ -33,9 +33,11 @@ export default function CheckSheet() {
   const [answers, setAnswers] = useState(['', '']);
   // The words heard so far while the mic is on; undefined when it's off.
   const [heard, setHeard] = useState<string>();
-  // Whether the current listening session still owns the answer. Leaving the step or the
-  // sheet ends it, so words the device settles afterwards are dropped.
-  const live = useRef(false);
+  // The mic's current session: the step it talks into and the words it settles once it's off.
+  // An action that turns it off takes those words over, so it clears this first.
+  const session = useRef<{ step: 0 | 1; words: Promise<string> }>(undefined);
+  // Set while an action waits for the mic to settle, so a second tap does nothing.
+  const waiting = useRef(false);
   // Prior context runs past three lines, and whether the User opened it up.
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -43,6 +45,10 @@ export default function CheckSheet() {
   const saved = useRef(false);
   const close = useRef<() => void>(undefined);
   useEffect(() => () => close.current?.(), []);
+  // Switching to the keyboard, by choice or because voice can't run, opens it on the answer.
+  useEffect(() => {
+    if (inputMode === 'keyboard') field.current?.focus();
+  }, [inputMode]);
 
   const person = people.find((p) => p.id === id);
   if (!person) return null;
@@ -53,29 +59,42 @@ export default function CheckSheet() {
   const shown = listening ? addTo(answers[step], heard) : answers[step];
   const current = step === 0 ? [shown, answers[1]] : [answers[0], shown];
 
-  // Keeps what was heard so far and turns the mic off, before the step or the sheet goes.
-  const settle = () => {
-    if (!live.current) return current;
-    live.current = false;
+  // Turns the mic off and waits for the words it settles, before the step or the sheet goes.
+  const settle = async () => {
+    const s = session.current;
+    if (!s) return current;
+    session.current = undefined;
     voice.stop();
+    const words = await s.words;
+    const final = answers.map((answer, i) => (i === s.step ? addTo(answer, words) : answer));
     setHeard(undefined);
-    setAnswers(current);
-    return current;
+    setAnswers(final);
+    return final;
+  };
+
+  // Runs an action with the settled answers. A second tap while it waits does nothing.
+  const settled = (action: (final: string[]) => void) => () => {
+    if (waiting.current) return;
+    waiting.current = true;
+    settle().then((final) => {
+      waiting.current = false;
+      action(final);
+    });
   };
 
   // Records the Conversation now and the cleaned-up answers once the model is done, so
-  // the sheet can go right away. A failed cleanup keeps what the User said.
+  // the sheet can go right away. A failed cleanup keeps what the User said; an undone
+  // Save gets nothing.
   const save = async (final: string[]) => {
     saved.current = true;
     const conversation = recorded ?? confirmConversation(person.id);
     const [note, next] = await Promise.all(
       final.map((answer) => (answer.trim() ? voice.cleanUp(answer).catch(() => answer) : answer)),
     );
-    editConversation(conversation, note);
-    addPriorContext(person.id, next);
+    saveRecap(conversation, note, next);
   };
-  close.current = () => {
-    const final = settle();
+  close.current = async () => {
+    const final = await settle();
     if (!saved.current && final.some((a) => a.trim())) save(final);
   };
 
@@ -86,19 +105,22 @@ export default function CheckSheet() {
     if (!voice.available) return field.current?.focus();
     if (listening) return voice.stop();
     if (!(await voice.requestPermission())) return setInputMode('keyboard');
-    const s = step;
-    live.current = true;
+    let words!: (transcript: string) => void;
+    const s = { step, words: new Promise<string>((resolve) => (words = resolve)) };
+    session.current = s;
     setHeard('');
     voice.start({
       onInterim: (transcript) => {
-        if (live.current) setHeard(transcript);
+        if (session.current === s) setHeard(transcript);
       },
       onFinal: (transcript) => {
-        if (!live.current) return;
-        live.current = false;
+        words(transcript);
+        if (session.current !== s) return;
+        session.current = undefined;
         setHeard(undefined);
-        setAnswers((a) => a.map((answer, i) => (i === s ? addTo(answer, transcript) : answer)));
+        setAnswers((a) => a.map((answer, i) => (i === s.step ? addTo(answer, transcript) : answer)));
       },
+      onUnavailable: () => setInputMode('keyboard'),
     });
   };
 
@@ -108,12 +130,13 @@ export default function CheckSheet() {
       setStep(1);
       return;
     }
+    if (saved.current) return;
     save(final);
     router.canGoBack() ? router.back() : router.replace('/');
   };
 
   return (
-    <View style={styles.sheet}>
+    <KeyboardAvoidingView behavior="padding" style={styles.sheet}>
       <Scroll style={styles.above} contentContainerStyle={styles.aboveContent}>
         {last && person.priorContext !== '' && (
           <Animated.View entering={FadeIn.duration(motion.base).easing(motion.settle)} style={styles.prior}>
@@ -161,17 +184,14 @@ export default function CheckSheet() {
               accessibilityRole="button"
               accessibilityLabel={listening ? 'Stop talking' : 'Start talking'}
               onPress={talk}
-              style={({ pressed }) => [styles.mic, listening && styles.main, pressed && styles.pressed]}>
-              <Microphone size={36} color={listening ? c.onAccent : c.text} weight={listening ? 'fill' : 'regular'} />
+              style={({ pressed }) => [styles.mic, listening && styles.listening, pressed && styles.pressed]}>
+              <Microphone size={36} color={listening ? c.background : c.text} weight={listening ? 'fill' : 'regular'} />
             </Pressable>
           )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={inputMode === 'voice' ? 'Type instead' : 'Talk instead'}
-            onPress={() => {
-              settle();
-              setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice');
-            }}
+            onPress={settled(() => setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice'))}
             hitSlop={spacing.sm}
             style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
             {inputMode === 'voice' ? <Keyboard size={24} color={c.text} /> : <Microphone size={24} color={c.text} />}
@@ -180,10 +200,7 @@ export default function CheckSheet() {
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => {
-              const final = settle();
-              advance(step === 0 ? ['', final[1]] : [final[0], '']);
-            }}
+            onPress={settled((final) => advance(step === 0 ? ['', final[1]] : [final[0], '']))}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
             <Text variant="headline" style={styles.dim}>
               Skip
@@ -191,7 +208,7 @@ export default function CheckSheet() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => advance(settle())}
+            onPress={settled(advance)}
             style={({ pressed }) => [styles.action, styles.main, pressed && styles.pressed]}>
             <Text variant="headline" style={styles.onAccent}>
               {last ? 'Save' : 'Next'}
@@ -199,7 +216,7 @@ export default function CheckSheet() {
           </Pressable>
         </View>
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -214,11 +231,12 @@ const styles = StyleSheet.create({
   ask: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
   field: { minHeight: 96, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
   input: { minHeight: 88, alignItems: 'center', justifyContent: 'center' },
-  mic: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  mic: { width: 88, height: 88, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   toggle: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderCurve: 'continuous' },
   main: { backgroundColor: colors.accent },
+  listening: { backgroundColor: colors.text },
   onAccent: { color: colors.onAccent },
   pressed: { opacity: 0.6 },
 });

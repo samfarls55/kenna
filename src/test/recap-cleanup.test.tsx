@@ -57,3 +57,22 @@ test('closing partway still saves the cleaned-up answer', async () => {
     expect.objectContaining({ personId: 'maya', note: 'She loves the new job.' }),
   ]);
 });
+
+test('undoing a Save before cleanup finishes leaves nothing behind', async () => {
+  let finish!: () => void;
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  const { store } = await renderCheck('maya', { voice: fakeVoice({ cleanUp: async (text) => (await done, tidy(text)) }).voice });
+  const before = store().conversations.length;
+  const prior = store().people.find((p) => p.id === 'maya')!.priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'um, she loves the new job.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'um, ask about the team offsite.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await act(() => store().undo());
+  await act(async () => finish());
+
+  expect(store().conversations.slice(before)).toEqual([]);
+  expect(store().people.find((p) => p.id === 'maya')!.priorContext).toBe(prior);
+});

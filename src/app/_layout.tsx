@@ -116,7 +116,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Kenna' }} />
           <Stack.Screen name="person/[id]" options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
-          <Stack.Screen name="check/[id]" options={{ ...sheet, sheetAllowedDetents: [0.5, 0.92] }} />
+          <Stack.Screen name="check/[id]" options={{ ...sheet, sheetAllowedDetents: [0.5, 0.92], sheetInitialDetentIndex: 'last' }} />
           <Stack.Screen name="snooze/[id]" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
           <Stack.Screen name="conversation/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />
           <Stack.Screen name="prior-context/[id]" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.92] }} />

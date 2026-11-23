@@ -118,10 +118,84 @@ test('denied permission switches the Recap to the keyboard, and the next Recap s
   expect(talk.listening()).toBe(false);
   expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(focus).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
 
   await act(() => router.push('/check/jordan'));
   expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
   expect(screen.getByLabelText(TALKED)).toHaveProp('autoFocus', true);
+});
+
+test('when the phone can’t listen on-device after all, the Recap moves to the keyboard and stays there', async () => {
+  const talk = fakeVoice({ available: true });
+  await renderCheck('maya', { voice: talk.voice });
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.unavailable();
+  expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(focus).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+
+  await act(() => router.push('/check/jordan'));
+  expect(screen.queryByRole('button', { name: 'Start talking' })).toBeNull();
+});
+
+test('Next while talking keeps the last words the phone settles', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  expect(talk.listening()).toBe(false);
+  await talk.final('Caught up on the analytics role.');
+  expect(screen.getByRole('header', { name: NEXT_TIME })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  expect(store().conversations.at(-1)).toEqual(
+    expect.objectContaining({ personId: 'jordan', note: 'Caught up on the analytics role.' }),
+  );
+});
+
+test('switching to the keyboard while talking keeps the last words and opens the keyboard', async () => {
+  const talk = fakeVoice({ available: true });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Type instead' }));
+  await talk.final('Caught up on the analytics role.');
+
+  expect(screen.getByLabelText(TALKED)).toHaveDisplayValue('Caught up on the analytics role.');
+  expect(focus).toHaveBeenCalledTimes(1);
+});
+
+test('closing the sheet while talking saves the last words the phone settles', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Caught up on');
+  await act(() => router.replace('/'));
+  await talk.final('Caught up on the analytics role.');
+
+  expect(store().conversations.slice(before)).toEqual([
+    expect.objectContaining({ personId: 'jordan', note: 'Caught up on the analytics role.' }),
+  ]);
+});
+
+test('a second tap on Save records one Conversation', async () => {
+  const { store } = await renderCheck('jordan', { at: '/check/jordan' });
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  const save = screen.getByRole('button', { name: 'Save' });
+  await Promise.all([fireEvent.press(save), fireEvent.press(save)]);
+
+  expect(store().conversations.slice(before)).toHaveLength(1);
 });
