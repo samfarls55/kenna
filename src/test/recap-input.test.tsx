@@ -189,6 +189,68 @@ test('closing the sheet while talking saves the last words the phone settles', a
   ]);
 });
 
+test('closing the sheet while Next waits for the last words saves them once', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+  const before = store().conversations.length;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await act(() => router.replace('/'));
+  await talk.final('Caught up on the analytics role.');
+
+  expect(store().conversations.slice(before)).toEqual([
+    expect.objectContaining({ personId: 'jordan', note: 'Caught up on the analytics role.' }),
+  ]);
+});
+
+test('permission granted after the User moved on to the next step doesn’t start listening', async () => {
+  let grant!: (granted: boolean) => void;
+  const talk = fakeVoice({ available: true, permission: new Promise((resolve) => (grant = resolve)) });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // The press waits on the permission prompt. Its act() closes a couple of microtasks
+  // later (timers don't run once the Recap has rendered), so let it before going on.
+  const pressed = fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await Promise.resolve();
+  await Promise.resolve();
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await act(async () => grant(true));
+  await pressed;
+
+  expect(talk.listening()).toBe(false);
+  expect(screen.getByRole('button', { name: 'Start talking' })).toBeOnTheScreen();
+});
+
+test('permission granted after the sheet closed doesn’t start listening', async () => {
+  let grant!: (granted: boolean) => void;
+  const talk = fakeVoice({ available: true, permission: new Promise((resolve) => (grant = resolve)) });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // The press waits on the permission prompt. Its act() closes a couple of microtasks
+  // later (timers don't run once the Recap has rendered), so let it before going on.
+  const pressed = fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await Promise.resolve();
+  await Promise.resolve();
+  await act(() => router.replace('/'));
+  await act(async () => grant(true));
+  await pressed;
+
+  expect(talk.listening()).toBe(false);
+});
+
+test('switching back to talking puts the keyboard away', async () => {
+  const blur = (TextInput as unknown as { prototype: { blur: jest.Mock } }).prototype.blur;
+  await renderCheck('jordan', { at: '/check/jordan', voice: fakeVoice({ available: true }).voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Type instead' }));
+  blur.mockClear();
+  await fireEvent.press(screen.getByRole('button', { name: 'Talk instead' }));
+
+  expect(blur).toHaveBeenCalled();
+});
+
 test('a second tap on Save records one Conversation', async () => {
   const { store } = await renderCheck('jordan', { at: '/check/jordan' });
   const before = store().conversations.length;
