@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule, type EventSubscription } from 'expo';
+import { requireOptionalNativeModule } from 'expo';
 import { ExpoLocalLlmModule, generate } from 'expo-local-llm';
 import { createContext, use } from 'react';
 import type { ExpoSpeechRecognitionErrorCode, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
@@ -47,17 +47,38 @@ const UNAVAILABLE: ExpoSpeechRecognitionErrorCode[] = ['not-allowed', 'service-n
  * It listens until stopped, sending the words so far, and settles them once it ends.
  */
 function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
-  let subscriptions: EventSubscription[] = [];
-  const unsubscribe = () => {
-    for (const s of subscriptions) s.remove();
-    subscriptions = [];
+  // The session native is running, from `start` until its end, and whether it was told to stop.
+  let current: { stopped: boolean; hear: (transcript: string, isFinal: boolean) => void; finish: (unavailable: boolean) => void } | undefined;
+  // Whether native may still send `start` for the last session. Stopped while native is still
+  // making the recognizer, it ends at once (or, on first use, not at all) and starts listening
+  // anyway; so a start for a stopped or ended session stops it again.
+  let starting = false;
+  // A session asked for while native might still start or end the last one; it begins on
+  // that end, so the end can't be taken for its own.
+  let next: { listener: Listener; begin: () => void } | undefined;
+
+  const end = (unavailable: boolean) => {
+    const s = current;
+    current = undefined;
+    s?.finish(unavailable);
   };
-  // Whether a session is listening. Stopping on first use, while native is still creating
-  // the recognizer, ends the session at once and the recognizer starts listening anyway,
-  // with nobody to hear it; so stop it again.
-  let live = false;
   recognizer.addListener('start', () => {
-    if (!live) recognizer.stop();
+    starting = false;
+    if (!current || current.stopped) recognizer.stop();
+  });
+  recognizer.addListener('result', ({ isFinal, results }) => current?.hear(results[0]?.transcript.trim() ?? '', isFinal));
+  // Native can send these with no end after, such as when it can't begin at all.
+  recognizer.addListener('error', ({ error }) => {
+    starting = false;
+    if (UNAVAILABLE.includes(error)) end(true);
+  });
+  // Fires after stop, after any other error, or when there was nothing to hear.
+  recognizer.addListener('end', () => {
+    end(false);
+    if (starting) return;
+    const n = next;
+    next = undefined;
+    n?.begin();
   });
 
   return {
@@ -66,51 +87,53 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
     requestPermission: async () =>
       recognizer.supportsOnDeviceRecognition() && (await recognizer.requestMicrophonePermissionsAsync()).granted,
     start: (listener) => {
-      unsubscribe();
-      live = true;
       // Continuous recognition settles each utterance as it goes; the words so far are
       // those plus whatever the current utterance has heard.
       let settled = '';
       let pending = '';
       const sofar = () => [settled, pending].filter(Boolean).join(' ');
-      const finish = (unavailable: boolean) => {
-        if (!live) return;
-        live = false;
-        unsubscribe();
-        listener.onFinal(sofar());
-        if (unavailable) listener.onUnavailable();
+      const begin = () => {
+        current = {
+          stopped: false,
+          hear: (transcript, isFinal) => {
+            if (isFinal) {
+              settled = [settled, transcript].filter(Boolean).join(' ');
+              pending = '';
+            } else {
+              pending = transcript;
+            }
+            listener.onInterim(sofar());
+          },
+          finish: (unavailable) => {
+            listener.onFinal(sofar());
+            if (unavailable) listener.onUnavailable();
+          },
+        };
+        starting = true;
+        // `supportsOnDeviceRecognition()` checks the recognizer for the phone's own locale, so
+        // listen in that one too. The module matches it exactly against Apple's list, which
+        // has language and region only (`en-US`), so drop scripts and extensions.
+        const [language, ...subtags] = Intl.DateTimeFormat().resolvedOptions().locale.split('-');
+        const region = subtags.find((tag) => /^([A-Z]{2}|\d{3})$/.test(tag));
+        recognizer.start({
+          lang: region ? `${language}-${region}` : language,
+          requiresOnDeviceRecognition: true,
+          interimResults: true,
+          continuous: true,
+        });
       };
-      subscriptions = [
-        recognizer.addListener('result', ({ isFinal, results }) => {
-          const transcript = results[0]?.transcript.trim() ?? '';
-          if (isFinal) {
-            settled = [settled, transcript].filter(Boolean).join(' ');
-            pending = '';
-          } else {
-            pending = transcript;
-          }
-          listener.onInterim(sofar());
-        }),
-        // Native can send these with no end after, such as when it can't begin at all.
-        recognizer.addListener('error', ({ error }) => {
-          if (UNAVAILABLE.includes(error)) finish(true);
-        }),
-        // Fires after stop, after any other error, or when there was nothing to hear.
-        recognizer.addListener('end', () => finish(false)),
-      ];
-      // `supportsOnDeviceRecognition()` checks the recognizer for the phone's own locale, so
-      // listen in that one too. The module matches it exactly against Apple's list, which
-      // has language and region only (`en-US`), so drop scripts and extensions.
-      const [language, ...subtags] = Intl.DateTimeFormat().resolvedOptions().locale.split('-');
-      const region = subtags.find((tag) => /^([A-Z]{2}|\d{3})$/.test(tag));
-      recognizer.start({
-        lang: region ? `${language}-${region}` : language,
-        requiresOnDeviceRecognition: true,
-        interimResults: true,
-        continuous: true,
-      });
+      if (current || starting) next = { listener, begin };
+      else begin();
     },
-    stop: () => recognizer.stop(),
+    stop: () => {
+      if (next) {
+        next.listener.onFinal('');
+        next = undefined;
+      } else if (current) {
+        current.stopped = true;
+        recognizer.stop();
+      }
+    },
     cleanUp: keyboardOnly.cleanUp,
   };
 }
