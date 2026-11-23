@@ -9,7 +9,11 @@ type State = {
   openCheck?: string; // person id with an unanswered "Did you talk?"
   undoable?: Undoable; // the last Save or Snooze, while it can be undone
   labelRhythms: Record<Label, number>;
+  /** How the User last answered a Recap; the next one opens the same way. A setting, but not in Settings. */
+  inputMode: InputMode;
 };
+
+export type InputMode = 'voice' | 'keyboard';
 
 /** A Save or Snooze that can still be taken back, with the Person fields it changed (`prev`). */
 export type Undoable =
@@ -34,6 +38,7 @@ type Store = State & {
   snooze: (personId: string, until: string | undefined) => void;
   /** Changes a Label's Rhythm. People with their own Rhythm keep it. */
   setLabelRhythm: (label: Label, days: number) => void;
+  setInputMode: (mode: InputMode) => void;
   resetSample: () => void;
   startEmpty: () => void;
 };
@@ -42,7 +47,7 @@ const StoreContext = createContext<Store | null>(null);
 
 function initial(): State {
   const today = isoDay(new Date());
-  return { today, ...samplePeople(today), labelRhythms: LABEL_RHYTHMS };
+  return { today, ...samplePeople(today), labelRhythms: LABEL_RHYTHMS, inputMode: 'voice' };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -138,8 +143,9 @@ ${added}` : added } : p,
         labelRhythms: { ...s.labelRhythms, [label]: days },
         people: s.people.map((p) => (p.label === label && !p.ownRhythm ? { ...p, rhythmDays: days } : p)),
       })),
+    setInputMode: (inputMode) => setState((s) => ({ ...s, inputMode })),
     resetSample: () => setState(initial),
-    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], labelRhythms: s.labelRhythms })),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], labelRhythms: s.labelRhythms, inputMode: s.inputMode })),
   };
 
   return <StoreContext value={store}>{children}</StoreContext>;

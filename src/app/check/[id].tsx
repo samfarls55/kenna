@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Keyboard, Microphone } from 'phosphor-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { useStore } from '@/store';
-import { colors, motion, radius, spacing } from '@/theme';
+import { colors, motion, radius, spacing, useColors } from '@/theme';
+import { useVoice } from '@/voice';
 
 const QUESTIONS = ['What did you talk about?', 'Anything to remember for next time?'] as const;
 
@@ -20,7 +22,10 @@ const QUESTIONS = ['What did you talk about?', 'Anything to remember for next ti
  */
 export default function CheckSheet() {
   const { id, conversationId: recorded } = useLocalSearchParams<{ id: string; conversationId?: string }>();
-  const { people, confirmConversation, editConversation, addPriorContext } = useStore();
+  const { people, confirmConversation, editConversation, addPriorContext, inputMode, setInputMode } = useStore();
+  const voice = useVoice();
+  const c = useColors();
+  const field = useRef<TextInputInstance>(null);
   const [step, setStep] = useState<0 | 1>(0);
   const [answers, setAnswers] = useState(['', '']);
   // Prior context runs past three lines, and whether the User opened it up.
@@ -44,6 +49,11 @@ export default function CheckSheet() {
   };
   close.current = () => {
     if (!saved.current && answers.some((a) => a.trim())) save(answers);
+  };
+
+  // Without on-device voice, the mic hands over to the keyboard and its dictation key.
+  const talk = () => {
+    if (!voice.available) field.current?.focus();
   };
 
   const advance = (final: string[]) => {
@@ -90,14 +100,33 @@ export default function CheckSheet() {
           {question}
         </Text>
         <TextField
+          ref={field}
           value={answers[step]}
           onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
           multiline
-          autoFocus
-          placeholder="Dictate or type"
+          autoFocus={inputMode === 'keyboard'}
           style={styles.field}
           accessibilityLabel={question}
         />
+        <View style={styles.input}>
+          {inputMode === 'voice' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start talking"
+              onPress={talk}
+              style={({ pressed }) => [styles.mic, pressed && styles.pressed]}>
+              <Microphone size={36} color={c.text} />
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={inputMode === 'voice' ? 'Type instead' : 'Talk instead'}
+            onPress={() => setInputMode(inputMode === 'voice' ? 'keyboard' : 'voice')}
+            hitSlop={spacing.sm}
+            style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
+            {inputMode === 'voice' ? <Keyboard size={24} color={c.text} /> : <Microphone size={24} color={c.text} />}
+          </Pressable>
+        </View>
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
@@ -131,6 +160,9 @@ const styles = StyleSheet.create({
   dim: { color: colors.secondaryText },
   ask: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
   field: { minHeight: 96, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
+  input: { minHeight: 88, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  toggle: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderCurve: 'continuous' },
   main: { backgroundColor: colors.accent },
