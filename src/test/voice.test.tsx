@@ -135,6 +135,19 @@ test('an error meaning the phone can’t listen ends listening even when no end 
   expect(l.onUnavailable).toHaveBeenCalledTimes(1);
 });
 
+// Tapping the mic off and then Next stops twice; native would send an end for each, and the
+// second could close a later session while its mic is on.
+test('stopping a session twice tells native once', async () => {
+  const voice = await deviceVoice();
+  voice.start(listener());
+  mockRecognizer.emit('start');
+
+  voice.stop();
+  voice.stop();
+
+  expect(mockRecognizer.stop).toHaveBeenCalledTimes(1);
+});
+
 test('stopping before the recognizer has started stops it again once it does', async () => {
   const voice = await deviceVoice();
   const l = listener();

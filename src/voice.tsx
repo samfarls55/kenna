@@ -116,8 +116,10 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
         continuous: true,
       });
     },
-    // Native stop is safe when idle (it just sends an end), so the mic goes off whatever this thinks.
+    // Native stop is safe when idle (it just sends an end), so the mic goes off whatever this
+    // thinks. A session already stopping has its one end on the way.
     stop: () => {
+      if (current?.stopped) return;
       if (current) current.stopped = true;
       recognizer.stop();
     },
