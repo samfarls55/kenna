@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Keyboard as KeyboardIcon, Microphone } from 'phosphor-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -45,8 +45,14 @@ export default function CheckSheet() {
   const skipped = useRef<0 | 1>(undefined);
   // Set while an action waits for the mic to settle, so a second tap does nothing.
   const waiting = useRef(false);
-  // The step and input mode on screen, or undefined once the sheet has gone; the mic checks them after asking for permission.
-  const here = useRef<string>(undefined);
+  // Set when an action changes the step or input mode, so the mic it takes away can't start.
+  // Cleared once the change is on screen, not by a render before that.
+  const leaving = useRef(false);
+  useLayoutEffect(() => {
+    leaving.current = false;
+  }, [step, inputMode]);
+  // Set once the sheet has gone.
+  const gone = useRef(false);
   // The keyboard's height while it's up. The sheet opens only at its large detent, flush
   // with the bottom of the window, so lifting its bottom by this much clears the keyboard.
   const [keyboard, setKeyboard] = useState(0);
@@ -56,13 +62,13 @@ export default function CheckSheet() {
   // Swiping the sheet away unmounts it; this saves what the User typed unless Save already ran.
   const saved = useRef(false);
   const close = useRef<() => Promise<void>>(undefined);
-  useEffect(
-    () => () => {
-      here.current = undefined;
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
       void close.current?.();
-    },
-    [],
-  );
+    };
+  }, []);
   useEffect(() => {
     // Moves with the keyboard, on its own timing, rather than jumping once it's there.
     const subscriptions = [
@@ -89,8 +95,6 @@ export default function CheckSheet() {
   const person = people.find((p) => p.id === id);
   if (!person) return null;
 
-  const place = `${step} ${inputMode}`;
-  here.current = place;
   const question = QUESTIONS[step];
   const last = step === 1;
   const listening = heard !== undefined;
@@ -121,6 +125,7 @@ export default function CheckSheet() {
     if (skip) skipped.current = step;
     void settle().then((final) => {
       waiting.current = false;
+      leaving.current = true;
       action(final);
     });
   };
@@ -141,14 +146,19 @@ export default function CheckSheet() {
     if (!saved.current && final.some((a) => a.trim())) await save(final);
   };
 
+  const toKeyboard = () => {
+    leaving.current = true;
+    setInputMode('keyboard');
+  };
+
   // Tap to start, tap to stop; the settled words go on the end of the answer. Without
   // on-device voice, the mic hands over to the keyboard and its dictation key. If the
   // User says no, the prompt fails, or the phone can't listen on-device, the Recap stays on the keyboard.
   const talk = () => {
     if (!voice.available) return field.current?.focus();
     if (listening) return voice.stop();
-    // Asking, or on but not yet on screen.
-    if (session.current) return;
+    // Asking, on but not yet on screen, or about to go.
+    if (session.current || leaving.current) return;
     const s: Session = {};
     session.current = s;
     void voice
@@ -156,9 +166,9 @@ export default function CheckSheet() {
       .catch(() => false)
       .then((granted) => {
         if (session.current !== s) return;
-        if (granted && here.current === place) return listen(s);
+        if (granted) return listen(s);
         session.current = undefined;
-        if (!granted) setInputMode('keyboard');
+        toKeyboard();
       });
   };
 
@@ -173,7 +183,7 @@ export default function CheckSheet() {
           write(latest.current.map((answer, i) => (i === step ? addTo(answer, transcript) : answer)));
           resolve();
         },
-        onUnavailable: () => setInputMode('keyboard'),
+        onUnavailable: toKeyboard,
       }),
     );
   };
@@ -187,7 +197,7 @@ export default function CheckSheet() {
     if (saved.current) return;
     void save(final);
     // Swiped away while the mic settled: the sheet has already gone, so going back would leave the screen beneath.
-    if (here.current === undefined) return;
+    if (gone.current) return;
     router.canGoBack() ? router.back() : router.replace('/');
   };
 

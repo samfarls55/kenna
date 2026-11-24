@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { act, fireEvent, screen } from 'expo-router/testing-library';
 import { TextInput } from 'react-native';
 
+import * as storeModule from '@/store';
 import { fakeVoice } from '@/test/fake-voice';
 import { renderCheck } from '@/test/render-check';
 
@@ -369,6 +370,85 @@ test('a tap on the mic as the keyboard takes its place doesn’t start listening
 
   expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
   expect(talk.listening()).toBe(false);
+});
+
+test.each([
+  ['Type instead', 'Talk instead'],
+  ['Next', 'Save'],
+  ['Skip', 'Save'],
+])('a tap on the mic just after %s, with the microphone already allowed, doesn’t start listening', async (action, shown) => {
+  const talk = fakeVoice({ available: true });
+  const start = jest.spyOn(talk.voice, 'start');
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // React holds its commits until the outer act() ends, so the mic is still there, and allowed, for the second tap.
+  const mic = screen.getByRole('button', { name: 'Start talking' });
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('button', { name: action }));
+    await fireEvent.press(mic);
+  });
+
+  expect(screen.getByRole('button', { name: shown })).toBeOnTheScreen();
+  expect(start).not.toHaveBeenCalled();
+});
+
+test('a tap on the mic just after a no, as the keyboard takes its place, doesn’t start listening', async () => {
+  const talk = fakeVoice({ available: true });
+  const start = jest.spyOn(talk.voice, 'start');
+  talk.voice.requestPermission = jest.fn(async () => true).mockResolvedValueOnce(false);
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // React holds its commits until the outer act() ends, so the mic is still there for the second tap.
+  const mic = screen.getByRole('button', { name: 'Start talking' });
+  await act(async () => {
+    await fireEvent.press(mic);
+    await fireEvent.press(mic);
+  });
+
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(start).not.toHaveBeenCalled();
+});
+
+test('a tap on the mic just after the phone turns out unable to listen doesn’t start it again', async () => {
+  const talk = fakeVoice({ available: true });
+  const start = jest.spyOn(talk.voice, 'start');
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // React holds its commits until the outer act() ends, so the mic is still there, not yet on, for the second tap.
+  const mic = screen.getByRole('button', { name: 'Start talking' });
+  await act(async () => {
+    await fireEvent.press(mic);
+    await talk.unavailable();
+    await fireEvent.press(mic);
+  });
+
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+test('a render before the keyboard takes the mic’s place doesn’t let it start', async () => {
+  const talk = fakeVoice({ available: true });
+  const start = jest.spyOn(talk.voice, 'start');
+  // React can show other changes before the switch to the keyboard; this holds the switch back until then.
+  const { useStore } = storeModule;
+  let switchMode!: () => void;
+  const held = jest.spyOn(storeModule, 'useStore').mockImplementation(() => {
+    const store = useStore();
+    return { ...store, setInputMode: (mode) => (switchMode = () => store.setInputMode(mode)) };
+  });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Type instead' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'Caught up');
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  expect(start).not.toHaveBeenCalled();
+
+  await act(async () => switchMode());
+  await fireEvent.press(screen.getByRole('button', { name: 'Talk instead' }));
+  await act(async () => switchMode());
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  expect(start).toHaveBeenCalledTimes(1);
+  held.mockRestore();
 });
 
 test('Next, tapped as the last words land but before the screen shows them, keeps them', async () => {
