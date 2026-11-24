@@ -48,8 +48,9 @@ const UNAVAILABLE: ExpoSpeechRecognitionErrorCode[] = ['not-allowed', 'service-n
  */
 function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
   // The session, from `start` until native ends it. The patched module sends one `end` for
-  // each start, with the mic off for good, however it goes and whenever it's stopped. One
-  // session at a time, so that end can't be taken for another's.
+  // each start, with the mic off for good, however it goes and whenever it's stopped. All the
+  // session's results and errors come before it. One session at a time, so none of them can
+  // be taken for another's.
   let current: { hear: (transcript: string, isFinal: boolean) => void; fail: (error: ExpoSpeechRecognitionErrorCode) => void; finish: () => void } | undefined;
 
   recognizer.addListener('result', ({ isFinal, results }) => current?.hear(results[0]?.transcript.trim() ?? '', isFinal));

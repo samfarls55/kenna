@@ -3,8 +3,8 @@ import { renderHook } from 'expo-router/testing-library';
 import type { Listener } from '@/voice';
 
 // Stands in for expo-speech-recognition's native module, the way the development build has it
-// once patched: each start is a session that sends one `end`, whenever and however often it's
-// stopped, and a stop with no session sends nothing.
+// once patched: each start is a session that sends its results and errors and then one `end`,
+// whenever and however often it's stopped, and a stop with no session sends nothing.
 const mockRecognizer = {
   handlers: {} as Record<string, (event: unknown) => void>,
   session: undefined as 'listening' | 'stopping' | undefined,

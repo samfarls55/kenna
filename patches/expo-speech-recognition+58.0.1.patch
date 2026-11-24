@@ -203,7 +203,7 @@ index 9dc9082..734339c 100644
      sendEvent("end")
    }
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-index b278425..da55457 100644
+index b278425..215e944 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 @@ -29,6 +29,9 @@ enum RecognizerError: Error {
@@ -225,10 +225,11 @@ index b278425..da55457 100644
    /// Epoch milliseconds when the audio engine stopped
    private var audioEndTimestampMillis: Double?
  
-@@ -53,21 +58,6 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -52,21 +57,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   @MainActor var audioEndHandler: ((String?, Double) -> Void)?
    @MainActor var volumeChangeHandler: ((Float) -> Void)?
    @MainActor var errorHandler: ((Error) -> Void)?
- 
+-
 -  /// Initializes a new speech recognizer. If this is the first time you've used the class, it
 -  /// requests access to the speech recognizer and the microphone.
 -  init(
@@ -243,11 +244,12 @@ index b278425..da55457 100644
 -      throw RecognizerError.nilRecognizer
 -    }
 -  }
--
++  /// Whether "end" has gone to JavaScript
++  @MainActor private var endSent = false
+ 
    /// Returns a suitable audio format to use for the speech recognition task and audio file recording.
    private static func getAudioFormat(forEngine engine: AVAudioEngine) -> AVAudioFormat {
-     return engine.inputNode.outputFormat(forBus: 0)
-@@ -119,12 +109,9 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -119,12 +111,9 @@ actor ExpoSpeechRecognizer: ObservableObject {
      return engine.inputNode.outputFormat(forBus: 0)
    }
  
@@ -261,7 +263,7 @@ index b278425..da55457 100644
      options: SpeechRecognitionOptions,
      resultHandler: @escaping (SFSpeechRecognitionResult) -> Void,
      errorHandler: @escaping (Error) -> Void,
-@@ -141,6 +128,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -141,6 +130,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
      self.errorHandler = errorHandler
      Task {
        await startRecognizer(
@@ -269,7 +271,7 @@ index b278425..da55457 100644
          options: options,
          resultHandler: resultHandler,
          errorHandler: errorHandler,
-@@ -151,28 +139,14 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -151,28 +141,14 @@ actor ExpoSpeechRecognizer: ObservableObject {
      }
    }
  
@@ -305,7 +307,7 @@ index b278425..da55457 100644
      }
    }
  
-@@ -200,6 +174,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -200,6 +176,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
    ///
    /// Creates a `SFSpeechRecognitionTask` that transcribes speech to text until you call `stop()`.
    private func startRecognizer(
@@ -313,7 +315,7 @@ index b278425..da55457 100644
      options: SpeechRecognitionOptions,
      resultHandler: @escaping (SFSpeechRecognitionResult) -> Void,
      errorHandler: @escaping (Error) -> Void,
-@@ -207,17 +182,23 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -207,17 +184,23 @@ actor ExpoSpeechRecognizer: ObservableObject {
      speechStartHandler: @escaping () -> Void,
      audioStartHandler: @escaping (String?, Double) -> Void
    ) {
@@ -332,27 +334,71 @@ index b278425..da55457 100644
      self.speechStartHandler = speechStartHandler
  
 -    guard let recognizer, recognizer.isAvailable else {
+-      errorHandler(RecognizerError.recognizerIsUnavailable)
+-      reset(andEmitEnd: true)
 +    // iOS ignores requiresOnDeviceRecognition on a recognizer that can't honor it and
 +    // uses the network, so refuse before the microphone opens.
 +    guard let recognizer, recognizer.isAvailable,
 +      !options.requiresOnDeviceRecognition || recognizer.supportsOnDeviceRecognition
 +    else {
-       errorHandler(RecognizerError.recognizerIsUnavailable)
--      reset(andEmitEnd: true)
++      emit { errorHandler(RecognizerError.recognizerIsUnavailable) }
 +      reset()
        return
      }
  
-@@ -254,7 +235,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
-       audioStartHandler(outputFileUrl?.absoluteString, audioStartTimestampMillis)
+@@ -247,14 +230,17 @@ actor ExpoSpeechRecognizer: ObservableObject {
+         isSourcedFromFile: isSourcedFromFile
+       )
+ 
+-      // Emit the "start" event to indicate that speech recognition has started
+-      startHandler()
++      let filePath = outputFileUrl?.absoluteString
++      emit {
++        // Emit the "start" event to indicate that speech recognition has started
++        startHandler()
+ 
+-      // If user has opted in to recording, emit an "audiostart" event with the path
+-      audioStartHandler(outputFileUrl?.absoluteString, audioStartTimestampMillis)
++        // If user has opted in to recording, emit an "audiostart" event with the path
++        audioStartHandler(filePath, audioStartTimestampMillis)
++      }
      } catch {
-       errorHandler(error)
+-      errorHandler(error)
 -      reset(andEmitEnd: true)
++      emit { errorHandler(error) }
 +      reset()
      }
    }
  
-@@ -500,7 +481,9 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -487,20 +473,31 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     speechStartHandler = nil
+   }
+ 
++  /// Sends JavaScript one of this session's events. They all go through the main queue, which keeps
++  /// them in the order they came, and nothing follows "end".
++  nonisolated private func emit(_ event: @escaping @MainActor () -> Void) {
++    DispatchQueue.main.async {
++      if !self.endSent {
++        event()
++      }
++    }
++  }
++
+   private func end() {
+     let filePath = self.outputFileUrl?.absoluteString
+     let timestamp = audioEndTimestampMillis ?? Date().timeIntervalSince1970 * 1000
+     outputFileUrl = nil
+-    Task {
+-      await MainActor.run {
+-        self.audioEndHandler?(filePath, timestamp)
+-        self.audioEndHandler = nil
+-        self.endHandler?()
+-      }
++    emit {
++      self.audioEndHandler?(filePath, timestamp)
++      self.audioEndHandler = nil
++      self.endSent = true
++      self.endHandler?()
      }
    }
  
@@ -363,7 +409,7 @@ index b278425..da55457 100644
      // Prevent double entry
      // e.g. when the user presses the stop button twice
      // or timer timeout + user interaction
-@@ -520,15 +503,25 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -520,15 +517,25 @@ actor ExpoSpeechRecognizer: ObservableObject {
        audioEngine = nil
      }
  
@@ -395,7 +441,7 @@ index b278425..da55457 100644
      task?.cancel()
      audioEngine?.stop()
      if audioEngine != nil && audioEndTimestampMillis == nil {
-@@ -560,17 +553,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -560,17 +567,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
      speechStartHandler = nil
      invalidateDetectionTimer()
  
@@ -409,14 +455,12 @@ index b278425..da55457 100644
 -        self.errorHandler = nil
 -      }
 -      end()
-+    Task { @MainActor in
-+      self.errorHandler = nil
-     }
+-    }
 +    end()
      audioEndTimestampMillis = nil
    }
  
-@@ -585,9 +572,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -585,9 +583,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
      // These won't get emitted to the user, however
      request.shouldReportPartialResults = options.interimResults || !options.continuous
  
@@ -427,7 +471,7 @@ index b278425..da55457 100644
  
      if let taskHint = options.iosTaskHint {
        request.taskHint = taskHint.sfSpeechRecognitionTaskHint
-@@ -744,7 +729,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -744,7 +740,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
            // Emit "interrupted" error event
            await self?.emitError(.audioSessionInterrupted)
            // Force-stop the recognition task and emit the "end" event
@@ -436,7 +480,7 @@ index b278425..da55457 100644
          }
        }
      }
-@@ -767,15 +752,16 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -767,15 +763,16 @@ actor ExpoSpeechRecognizer: ObservableObject {
      taskState: SFSpeechRecognitionTaskState?,
      appState: UIApplication.State
    ) {
@@ -456,7 +500,7 @@ index b278425..da55457 100644
          return
        }
        guard !restartAudioEngineForRouteChange() else {
-@@ -783,7 +769,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -783,7 +780,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
        }
        emitError(.audioRouteChanged)
        stopListening()
@@ -465,3 +509,40 @@ index b278425..da55457 100644
      }
    }
  
+@@ -833,9 +830,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   }
+ 
+   private func emitError(_ error: RecognizerError) {
+-    Task { @MainActor in
+-      self.errorHandler?(error)
+-    }
++    emit { self.errorHandler?(error) }
+   }
+ 
+   private static func calculatePower(buffer: AVAudioPCMBuffer) -> Float? {
+@@ -946,23 +941,12 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     let shouldEmitResult = receivedFinalResult || canEmitInterimResults || receivedFinalLikeResult
+ 
+     if let result: SFSpeechRecognitionResult, shouldEmitResult {
+-      Task { @MainActor in
+-        let taskState = await task?.state
+-        // Make sure the task is running before emitting the result
+-        if taskState != .none {
+-          resultHandler(result)
+-        }
+-      }
++      emit { resultHandler(result) }
+     }
+ 
+     if let error: Error {
+       // TODO: don't emit no-speech if there were already interim results
+-      Task { @MainActor in
+-        if await task != nil {
+-          // Don't emit any errors after the task has finished
+-          errorHandler(error)
+-        }
+-      }
++      emit { errorHandler(error) }
+     }
+ 
+     if receivedError || (receivedFinalLikeResult && !continuous && !isSourcedFromFile)
