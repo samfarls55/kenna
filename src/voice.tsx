@@ -47,32 +47,18 @@ const UNAVAILABLE: ExpoSpeechRecognitionErrorCode[] = ['not-allowed', 'service-n
  * It listens until stopped, sending the words so far, and settles them once it ends.
  */
 function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
-  // The session listening, from `start` until native ends it, and whether it was told to stop.
-  let current: { stopped: boolean; hear: (transcript: string, isFinal: boolean) => void; finish: (unavailable: boolean) => void } | undefined;
-  // Native has a session, or a stop, it hasn't sent the end for yet. One session at a time,
-  // so that end can't be taken for a new one's.
-  let busy = false;
+  // The session, from `start` until native ends it. The patched module sends one `end` for
+  // each start, with the mic off for good, however it goes and whenever it's stopped. One
+  // session at a time, so that end can't be taken for another's.
+  let current: { hear: (transcript: string, isFinal: boolean) => void; fail: (error: ExpoSpeechRecognitionErrorCode) => void; finish: () => void } | undefined;
 
-  const end = (unavailable: boolean) => {
-    busy = false;
+  recognizer.addListener('result', ({ isFinal, results }) => current?.hear(results[0]?.transcript.trim() ?? '', isFinal));
+  recognizer.addListener('error', ({ error }) => current?.fail(error));
+  recognizer.addListener('end', () => {
     const s = current;
     current = undefined;
-    s?.finish(unavailable);
-  };
-  // The patched native stop cancels a start still on its way. One that slips past it has to
-  // be stopped again, so a start for a stopped or ended session does that.
-  recognizer.addListener('start', () => {
-    if (current && !current.stopped) return;
-    busy = true;
-    recognizer.stop();
+    s?.finish();
   });
-  recognizer.addListener('result', ({ isFinal, results }) => current?.hear(results[0]?.transcript.trim() ?? '', isFinal));
-  // Native can send these with no end after, such as when it can't begin at all.
-  recognizer.addListener('error', ({ error }) => {
-    if (UNAVAILABLE.includes(error)) end(true);
-  });
-  // Fires after stop, after any other error, or when there was nothing to hear.
-  recognizer.addListener('end', () => end(false));
 
   return {
     available: true,
@@ -81,15 +67,14 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
       recognizer.supportsOnDeviceRecognition() && (await recognizer.requestMicrophonePermissionsAsync()).granted,
     start: (listener) => {
       // Still winding down the last session: this one ends with nothing heard, and the User taps again.
-      if (busy) return listener.onFinal('');
-      busy = true;
+      if (current) return listener.onFinal('');
       // Continuous recognition settles each utterance as it goes; the words so far are
       // those plus whatever the current utterance has heard.
       let settled = '';
       let pending = '';
+      let unavailable = false;
       const sofar = () => [settled, pending].filter(Boolean).join(' ');
       current = {
-        stopped: false,
         hear: (transcript, isFinal) => {
           if (isFinal) {
             settled = [settled, transcript].filter(Boolean).join(' ');
@@ -99,7 +84,10 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
           }
           listener.onInterim(sofar());
         },
-        finish: (unavailable) => {
+        fail: (error) => {
+          if (UNAVAILABLE.includes(error)) unavailable = true;
+        },
+        finish: () => {
           listener.onFinal(sofar());
           if (unavailable) listener.onUnavailable();
         },
@@ -116,13 +104,7 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
         continuous: true,
       });
     },
-    // Native stop is safe when idle (it just sends an end), so the mic goes off whatever this
-    // thinks. A session already stopping has its one end on the way.
-    stop: () => {
-      if (current?.stopped) return;
-      if (current) current.stopped = true;
-      recognizer.stop();
-    },
+    stop: () => recognizer.stop(),
     cleanUp: keyboardOnly.cleanUp,
   };
 }

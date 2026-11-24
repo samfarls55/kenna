@@ -2,19 +2,32 @@ import { renderHook } from 'expo-router/testing-library';
 
 import type { Listener } from '@/voice';
 
-// Stands in for expo-speech-recognition's native module, the way the development build has it.
+// Stands in for expo-speech-recognition's native module, the way the development build has it
+// once patched: each start is a session that sends one `end`, whenever and however often it's
+// stopped, and a stop with no session sends nothing.
 const mockRecognizer = {
   handlers: {} as Record<string, (event: unknown) => void>,
+  session: undefined as 'listening' | 'stopping' | undefined,
   supportsOnDeviceRecognition: jest.fn(() => true),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
   requestMicrophonePermissionsAsync: jest.fn(async () => ({ granted: true })),
-  start: jest.fn(),
-  stop: jest.fn(),
+  start: jest.fn(() => {
+    mockRecognizer.session = 'listening';
+  }),
+  stop: jest.fn(() => {
+    if (mockRecognizer.session) mockRecognizer.session = 'stopping';
+  }),
   addListener: jest.fn((event: string, handler: (event: unknown) => void) => {
     mockRecognizer.handlers[event] = handler;
     return { remove: () => delete mockRecognizer.handlers[event] };
   }),
   emit: (event: string, payload?: unknown) => mockRecognizer.handlers[event]?.(payload),
+  // The mic is off and the session over: after a stop, an error, or iOS ending it.
+  end: () => {
+    if (!mockRecognizer.session) return;
+    mockRecognizer.session = undefined;
+    mockRecognizer.emit('end');
+  },
 };
 
 jest.mock('expo', () => ({
@@ -34,14 +47,9 @@ const deviceVoice = async () => {
   return result.current;
 };
 
-// The adapter keeps one native recognizer across tests, so native winds down whatever a
-// test left running: an error, so no start is still coming, then the end, twice over for
-// a session that was waiting on it.
+// The adapter keeps one native recognizer across tests, so native ends whatever a test left running.
 afterEach(() => {
-  for (let i = 0; i < 2; i++) {
-    mockRecognizer.emit('error', { error: 'aborted', message: '' });
-    mockRecognizer.emit('end');
-  }
+  mockRecognizer.end();
   jest.clearAllMocks();
 });
 
@@ -68,15 +76,17 @@ test('asks for the microphone only, since on-device recognition needs no speech 
   expect(mockRecognizer.requestPermissionsAsync).not.toHaveBeenCalled();
 });
 
-test('an error meaning the phone can’t listen on-device ends listening and says so', async () => {
+test('an error meaning the phone can’t listen on-device says so once the session ends', async () => {
   const voice = await deviceVoice();
   const l = listener();
   voice.start(l);
 
   mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up' }] });
   mockRecognizer.emit('error', { error: 'service-not-allowed', message: '' });
-  mockRecognizer.emit('end');
+  expect(l.onFinal).not.toHaveBeenCalled();
+  expect(l.onUnavailable).not.toHaveBeenCalled();
 
+  mockRecognizer.end();
   expect(l.onFinal).toHaveBeenCalledTimes(1);
   expect(l.onFinal).toHaveBeenCalledWith('Caught up');
   expect(l.onUnavailable).toHaveBeenCalledTimes(1);
@@ -89,7 +99,7 @@ test('a language the phone can’t recognise ends listening and says so', async 
   voice.start(l);
 
   mockRecognizer.emit('error', { error: 'language-not-supported', message: '' });
-  mockRecognizer.emit('end');
+  mockRecognizer.end();
 
   expect(l.onFinal).toHaveBeenCalledTimes(1);
   expect(l.onUnavailable).toHaveBeenCalledTimes(1);
@@ -101,7 +111,7 @@ test('an ordinary error, like hearing nothing, just ends listening', async () =>
   voice.start(l);
 
   mockRecognizer.emit('error', { error: 'no-speech', message: '' });
-  mockRecognizer.emit('end');
+  mockRecognizer.end();
 
   expect(l.onFinal).toHaveBeenCalledTimes(1);
   expect(l.onFinal).toHaveBeenCalledWith('');
@@ -119,126 +129,64 @@ test('asks for the phone’s language and region only, the form the recognizer�
   expect(mockRecognizer.start).toHaveBeenLastCalledWith(expect.objectContaining({ lang: 'zh-TW' }));
 });
 
-test('an error meaning the phone can’t listen ends listening even when no end follows', async () => {
+test('stopping, however often, settles the words heard once native ends the session', async () => {
   const voice = await deviceVoice();
   const l = listener();
   voice.start(l);
-
-  // Native start sends this when it can't begin, and never ends.
-  mockRecognizer.emit('error', { error: 'not-allowed', message: '' });
-  expect(l.onFinal).toHaveBeenCalledTimes(1);
-  expect(l.onFinal).toHaveBeenCalledWith('');
-  expect(l.onUnavailable).toHaveBeenCalledTimes(1);
-
-  mockRecognizer.emit('end');
-  expect(l.onFinal).toHaveBeenCalledTimes(1);
-  expect(l.onUnavailable).toHaveBeenCalledTimes(1);
-});
-
-// Tapping the mic off and then Next stops twice; native would send an end for each, and the
-// second could close a later session while its mic is on.
-test('stopping a session twice tells native once', async () => {
-  const voice = await deviceVoice();
-  voice.start(listener());
-  mockRecognizer.emit('start');
+  mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up on' }] });
 
   voice.stop();
   voice.stop();
+  expect(mockRecognizer.session).toBe('stopping');
+  mockRecognizer.emit('result', { isFinal: true, results: [{ transcript: 'Caught up on the role.' }] });
+  expect(l.onFinal).not.toHaveBeenCalled();
 
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(1);
-});
-
-test('stopping before the recognizer has started stops it again once it does', async () => {
-  const voice = await deviceVoice();
-  const l = listener();
-  voice.start(l);
-  mockRecognizer.stop.mockClear();
-
-  // On first use native is still creating the recognizer, so stop ends at once.
-  voice.stop();
-  mockRecognizer.emit('end');
-  mockRecognizer.emit('start');
-
+  mockRecognizer.end();
   expect(l.onFinal).toHaveBeenCalledTimes(1);
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
+  expect(l.onFinal).toHaveBeenCalledWith('Caught up on the role.');
 });
 
-test('a recognizer starting for the current session keeps listening', async () => {
-  const voice = await deviceVoice();
-  voice.start(listener());
-  mockRecognizer.stop.mockClear();
-
-  mockRecognizer.emit('start');
-
-  expect(mockRecognizer.stop).not.toHaveBeenCalled();
-});
-
-test('stopping before the recognizer can end, on first use, stops it again once it starts', async () => {
-  const voice = await deviceVoice();
-  const l = listener();
-  voice.start(l);
-  mockRecognizer.stop.mockClear();
-
-  // Native has made the recognizer but not yet wired up its end, so this stop sends no end.
-  voice.stop();
-  mockRecognizer.emit('start');
-  mockRecognizer.emit('end');
-
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
-  expect(l.onFinal).toHaveBeenCalledTimes(1);
-});
-
-test('a second start while native still has a session ends at once with nothing heard, and stop still turns the mic off', async () => {
+test('a start while native still has a session ends at once with nothing heard; the one after listens', async () => {
   const voice = await deviceVoice();
   const first = listener();
   const second = listener();
+  const third = listener();
   voice.start(first);
-  voice.start(second);
 
+  voice.start(second);
   expect(second.onFinal).toHaveBeenCalledWith('');
+
+  voice.stop();
+  voice.start(third);
+  expect(third.onFinal).toHaveBeenCalledWith('');
   expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
 
-  voice.stop();
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(1);
-  mockRecognizer.emit('end');
-  expect(first.onFinal).toHaveBeenCalledTimes(1);
-  expect(second.onFinal).toHaveBeenCalledTimes(1);
+  mockRecognizer.end();
+  for (const l of [first, second, third]) expect(l.onFinal).toHaveBeenCalledTimes(1);
+
+  const fourth = listener();
+  voice.start(fourth);
+  mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up' }] });
+  expect(mockRecognizer.start).toHaveBeenCalledTimes(2);
+  expect(fourth.onInterim).toHaveBeenLastCalledWith('Caught up');
+  expect(fourth.onFinal).not.toHaveBeenCalled();
 });
 
-test('a tap after a late start, before native ends it, ends at once; the one after listens', async () => {
+test('a start native refuses holds off the next until its end, so that end isn’t taken for the next one’s', async () => {
   const voice = await deviceVoice();
   voice.start(listener());
-  voice.stop();
-  mockRecognizer.emit('end');
-  // On first use the recognizer starts after it was stopped; it's stopped again.
-  mockRecognizer.emit('start');
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
-  mockRecognizer.start.mockClear();
+  mockRecognizer.emit('error', { error: 'not-allowed', message: '' });
 
   const second = listener();
   voice.start(second);
   expect(second.onFinal).toHaveBeenCalledWith('');
-  expect(mockRecognizer.start).not.toHaveBeenCalled();
+  expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
 
-  mockRecognizer.emit('end');
+  mockRecognizer.end();
   const third = listener();
   voice.start(third);
-  expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
-  mockRecognizer.emit('start');
-  mockRecognizer.emit('result', { isFinal: false, results: [{ transcript: 'Caught up' }] });
-  expect(third.onInterim).toHaveBeenLastCalledWith('Caught up');
-  expect(mockRecognizer.stop).toHaveBeenCalledTimes(2);
-});
-
-test('after an error meaning the phone can’t listen, with no end, the next tap listens', async () => {
-  const voice = await deviceVoice();
-  voice.start(listener());
-  mockRecognizer.emit('error', { error: 'not-allowed', message: '' });
-  mockRecognizer.start.mockClear();
-
-  const next = listener();
-  voice.start(next);
-
-  expect(mockRecognizer.start).toHaveBeenCalledTimes(1);
-  expect(next.onFinal).not.toHaveBeenCalled();
+  expect(mockRecognizer.start).toHaveBeenCalledTimes(2);
+  expect(third.onFinal).not.toHaveBeenCalled();
+  mockRecognizer.end();
+  expect(third.onUnavailable).not.toHaveBeenCalled();
 });
