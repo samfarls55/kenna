@@ -133,7 +133,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: u?.kind === 'saved' && u.conversationId === conversationId && added ? { ...u, added } : u,
-          conversations: s.conversations.map((c) => (c.id === conversationId ? { ...c, note: note.trim() } : c)),
+          // The Recap's note lands only on a note still empty: one the User wrote meanwhile stays.
+          conversations: s.conversations.map((c) => (c.id === conversationId && c.note === '' ? { ...c, note: note.trim() } : c)),
           people: s.people.map((p) =>
             p.id === conversation.personId && added
               ? { ...p, priorContext: p.priorContext ? `${p.priorContext}\n${added}` : added }
