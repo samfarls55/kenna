@@ -13,7 +13,8 @@ export default function ConversationSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { people, conversations, editConversation, deleteConversation } = useStore();
   const conversation = conversations.find((c) => c.id === id);
-  const [note, setNote] = useState(conversation?.note ?? '');
+  const [opened] = useState(conversation?.note ?? '');
+  const [note, setNote] = useState(opened);
 
   const person = conversation && people.find((p) => p.id === conversation.personId);
   if (!conversation || !person) return null;
@@ -52,7 +53,8 @@ export default function ConversationSheet() {
       <Button
         label="Save"
         onPress={() => {
-          editConversation(conversation.id, note);
+          // An untouched draft writes nothing, so a Recap's cleanup that landed meanwhile stays.
+          if (note !== opened) editConversation(conversation.id, note);
           router.back();
         }}
       />
