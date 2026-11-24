@@ -82,6 +82,19 @@ test('an error meaning the phone can’t listen on-device ends listening and say
   expect(l.onUnavailable).toHaveBeenCalledTimes(1);
 });
 
+// What the patched native start sends, before the mic opens, when the language has no on-device model.
+test('a language the phone can’t recognise on-device ends listening and says so', async () => {
+  const voice = await deviceVoice();
+  const l = listener();
+  voice.start(l);
+
+  mockRecognizer.emit('error', { error: 'language-not-supported', message: '' });
+  mockRecognizer.emit('end');
+
+  expect(l.onFinal).toHaveBeenCalledTimes(1);
+  expect(l.onUnavailable).toHaveBeenCalledTimes(1);
+});
+
 test('an ordinary error, like hearing nothing, just ends listening', async () => {
   const voice = await deviceVoice();
   const l = listener();

@@ -1,15 +1,38 @@
+diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
+index 9dc9082..ede5549 100644
+--- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
++++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
+@@ -204,6 +204,18 @@ public class ExpoSpeechRecognitionModule: Module {
+             )
+           }
+ 
++          // iOS ignores requiresOnDeviceRecognition on a recognizer that can't honor it and
++          // uses the network, so refuse before the microphone opens.
++          if options.requiresOnDeviceRecognition {
++            guard await speechRecognizer?.supportsOnDeviceRecognition() == true else {
++              sendErrorAndStop(
++                error: "language-not-supported",
++                message: "On-device recognition is not supported for \(options.lang)"
++              )
++              return
++            }
++          }
++
+           if !options.requiresOnDeviceRecognition {
+             guard await SFSpeechRecognizer.hasAuthorizationToRecognize() else {
+               sendErrorAndStop(
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-index b278425..d653c98 100644
+index b278425..48e69c3 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-@@ -585,9 +585,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
-     // These won't get emitted to the user, however
-     request.shouldReportPartialResults = options.interimResults || !options.continuous
+@@ -123,6 +123,10 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     return recognizer?.locale.identifier
+   }
  
--    if recognizer.supportsOnDeviceRecognition {
--      request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
--    }
-+    request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
- 
-     if let taskHint = options.iosTaskHint {
-       request.taskHint = taskHint.sfSpeechRecognitionTaskHint
++  func supportsOnDeviceRecognition() -> Bool {
++    return recognizer?.supportsOnDeviceRecognition ?? false
++  }
++
+   // Update the start method signature to include volumeChangeHandler
+   @MainActor func start(
+     options: SpeechRecognitionOptions,
