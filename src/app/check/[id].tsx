@@ -242,8 +242,8 @@ export default function CheckSheet() {
               accessibilityRole="button"
               accessibilityLabel={listening ? 'Stop talking' : 'Start talking'}
               onPress={talk}
-              style={({ pressed }) => [styles.mic, listening && styles.listening, pressed && styles.pressed]}>
-              <Microphone size={36} color={listening ? c.background : c.text} weight={listening ? 'fill' : 'regular'} />
+              style={({ pressed }) => [styles.mic, keyboard > 0 && styles.micAboveKeyboard, listening && styles.listening, pressed && styles.pressed]}>
+              <Microphone size={keyboard > 0 ? 24 : 36} color={listening ? c.background : c.text} weight={listening ? 'fill' : 'regular'} />
             </Pressable>
           )}
           <Pressable
@@ -294,6 +294,8 @@ const styles = StyleSheet.create({
   // As tall as the mic when it's there, else as tall as the toggle, which sits over the row.
   input: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   mic: { width: 88, height: 88, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  // Editing a transcript brings the keyboard up in voice mode too; a small iPhone needs the room.
+  micAboveKeyboard: { width: 44, height: 44 },
   toggle: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderCurve: 'continuous' },

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import CheckSheet from '@/app/check/[id]';
 import ConversationSheet from '@/app/conversation/[id]';
 import { CheckDialog } from '@/components/check-dialog';
+import { UndoBar } from '@/components/undo-bar';
 import { StoreProvider, useStore } from '@/store';
 import { fakeVoice } from '@/test/fake-voice';
 import { VoiceProvider, type Voice } from '@/voice';
@@ -41,6 +42,7 @@ export async function renderCheck(
           <StoreProbe />
           <CheckDialog personId={asking} onAnswer={() => setAsking(undefined)} />
           <Slot />
+          <UndoBar />
         </StoreProvider>
       </VoiceProvider>
     );

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { AccessibilityInfo } from 'react-native';
 
 import { fakeVoice } from '@/test/fake-voice';
 import { renderCheck } from '@/test/render-check';
@@ -104,4 +105,27 @@ test('undoing a Recap keeps what an earlier, slower Recap added to Prior context
   await act(() => store().undo());
 
   expect(store().people.find((p) => p.id === 'maya')!.priorContext).toBe(`${prior}\nAsk about the team offsite.`);
+});
+
+test('a cleanup that lands after the sheet closes does not announce the Save again', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  let finish!: () => void;
+  const late = new Promise<void>((resolve) => (finish = resolve));
+  const slow = fakeVoice({ cleanUp: async (text) => (await late, tidy(text)) });
+  const { store } = await renderCheck('maya', { voice: slow.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes' }));
+  await fireEvent.changeText(screen.getByLabelText(TALKED), 'um, she loves the new job.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'um, ask about the team offsite.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  const saves = () => announce.mock.calls.filter(([m]) => m.startsWith('Saved')).length;
+  const announced = saves();
+  expect(announced).toBeGreaterThan(0);
+
+  await act(async () => finish());
+
+  expect(store().people.find((p) => p.id === 'maya')!.priorContext).toMatch(/Ask about the team offsite\.$/);
+  expect(saves()).toBe(announced);
+  announce.mockRestore();
 });
