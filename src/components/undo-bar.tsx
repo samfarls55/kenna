@@ -47,6 +47,8 @@ export function UndoBar() {
   }, []);
 
   useEffect(() => {
+    // Once the bar is gone, forget where it landed: the same Snooze again is a new one.
+    if (!undoable) landed.current = undefined;
     if (!undoable || inSheet) return;
     if (!landed.current || landed.current.for !== shown) landed.current = { for: shown, path: pathname };
     else if (landed.current.path !== pathname) dismissUndo();
