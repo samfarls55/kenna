@@ -1,12 +1,12 @@
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
-index 9dc9082..028d27b 100644
+index 9dc9082..4299d3a 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
 @@ -42,6 +42,10 @@ public class ExpoSpeechRecognitionModule: Module {
  
    var speechRecognizer: ExpoSpeechRecognizer?
  
-+  // A start that hasn't reached the recognizer yet, and whether a stop has cancelled it
++  // A start that hasn't sent its "start" or "end" yet, and whether a stop has cancelled it
 +  var isStarting = false
 +  var startCancelled = false
 +
@@ -22,12 +22,11 @@ index 9dc9082..028d27b 100644
        Task {
          do {
            let currentLocale = await speechRecognizer?.getLocale()
-@@ -222,6 +228,13 @@ public class ExpoSpeechRecognitionModule: Module {
+@@ -222,6 +228,12 @@ public class ExpoSpeechRecognitionModule: Module {
              return
            }
  
 +          // A cancelled start sends the stop's one "end" itself
-+          self.isStarting = false
 +          if self.startCancelled {
 +            self.handleEnd()
 +            return
@@ -36,6 +35,14 @@ index 9dc9082..028d27b 100644
            // Start recognition!
            await speechRecognizer?.start(
              options: options,
+@@ -235,6 +247,7 @@ public class ExpoSpeechRecognitionModule: Module {
+               self?.handleEnd()
+             },
+             startHandler: { [weak self] in
++              self?.isStarting = false
+               self?.sendEvent("start")
+             },
+             speechStartHandler: { [weak self] in
 @@ -261,6 +274,7 @@ public class ExpoSpeechRecognitionModule: Module {
              }
            )
@@ -63,8 +70,16 @@ index 9dc9082..028d27b 100644
      hasSeenFinalResult = false
      previousResult = nil
      sendEvent("error", ["error": error, "message": message])
+@@ -440,6 +459,7 @@ public class ExpoSpeechRecognitionModule: Module {
+   }
+ 
+   func handleEnd() {
++    isStarting = false
+     hasSeenFinalResult = false
+     previousResult = nil
+     sendEvent("end")
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-index b278425..7bde240 100644
+index b278425..1e8bdae 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 @@ -215,7 +215,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
@@ -80,3 +95,14 @@ index b278425..7bde240 100644
        errorHandler(RecognizerError.recognizerIsUnavailable)
        reset(andEmitEnd: true)
        return
+@@ -585,9 +589,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     // These won't get emitted to the user, however
+     request.shouldReportPartialResults = options.interimResults || !options.continuous
+ 
+-    if recognizer.supportsOnDeviceRecognition {
+-      request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
+-    }
++    request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
+ 
+     if let taskHint = options.iosTaskHint {
+       request.taskHint = taskHint.sfSpeechRecognitionTaskHint
