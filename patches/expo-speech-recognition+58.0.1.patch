@@ -203,7 +203,7 @@ index 9dc9082..734339c 100644
      sendEvent("end")
    }
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-index b278425..215e944 100644
+index b278425..8cf6d4e 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
 @@ -29,6 +29,9 @@ enum RecognizerError: Error {
@@ -409,7 +409,7 @@ index b278425..215e944 100644
      // Prevent double entry
      // e.g. when the user presses the stop button twice
      // or timer timeout + user interaction
-@@ -520,15 +517,25 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -520,15 +517,32 @@ actor ExpoSpeechRecognizer: ObservableObject {
        audioEngine = nil
      }
  
@@ -419,9 +419,16 @@ index b278425..215e944 100644
 +    }
 +    task.finish()
 +
-+    // iOS doesn't promise to call back after finish, so end without a final result if it hasn't
++    // iOS doesn't promise to call back after finish, so end without a final result if it hasn't.
++    // Callbacks may be waiting on the main thread by then, so wait behind them on iOS's callback
++    // queue. It hands DispatchQueue.main one at a time, so waiting there would pass the rest.
 +    Task {
 +      try? await Task.sleep(nanoseconds: 3_000_000_000)
++      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
++        OperationQueue.main.addOperation {
++          continuation.resume()
++        }
++      }
 +      self.reset()
 +    }
    }
@@ -441,7 +448,7 @@ index b278425..215e944 100644
      task?.cancel()
      audioEngine?.stop()
      if audioEngine != nil && audioEndTimestampMillis == nil {
-@@ -560,17 +567,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -560,17 +574,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
      speechStartHandler = nil
      invalidateDetectionTimer()
  
@@ -460,7 +467,7 @@ index b278425..215e944 100644
      audioEndTimestampMillis = nil
    }
  
-@@ -585,9 +583,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -585,9 +590,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
      // These won't get emitted to the user, however
      request.shouldReportPartialResults = options.interimResults || !options.continuous
  
@@ -471,7 +478,7 @@ index b278425..215e944 100644
  
      if let taskHint = options.iosTaskHint {
        request.taskHint = taskHint.sfSpeechRecognitionTaskHint
-@@ -744,7 +740,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -744,7 +747,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
            // Emit "interrupted" error event
            await self?.emitError(.audioSessionInterrupted)
            // Force-stop the recognition task and emit the "end" event
@@ -480,7 +487,7 @@ index b278425..215e944 100644
          }
        }
      }
-@@ -767,15 +763,16 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -767,15 +770,16 @@ actor ExpoSpeechRecognizer: ObservableObject {
      taskState: SFSpeechRecognitionTaskState?,
      appState: UIApplication.State
    ) {
@@ -500,7 +507,7 @@ index b278425..215e944 100644
          return
        }
        guard !restartAudioEngineForRouteChange() else {
-@@ -783,7 +780,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -783,7 +787,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
        }
        emitError(.audioRouteChanged)
        stopListening()
@@ -509,7 +516,7 @@ index b278425..215e944 100644
      }
    }
  
-@@ -833,9 +830,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -833,9 +837,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
    }
  
    private func emitError(_ error: RecognizerError) {
@@ -520,7 +527,7 @@ index b278425..215e944 100644
    }
  
    private static func calculatePower(buffer: AVAudioPCMBuffer) -> Float? {
-@@ -946,23 +941,12 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -946,23 +948,12 @@ actor ExpoSpeechRecognizer: ObservableObject {
      let shouldEmitResult = receivedFinalResult || canEmitInterimResults || receivedFinalLikeResult
  
      if let result: SFSpeechRecognitionResult, shouldEmitResult {
