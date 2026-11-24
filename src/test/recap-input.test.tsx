@@ -240,6 +240,25 @@ test('permission granted after the sheet closed doesn’t start listening', asyn
   expect(talk.listening()).toBe(false);
 });
 
+test('permission granted after switching to the keyboard doesn’t start listening, even once back in voice mode', async () => {
+  let grant!: (granted: boolean) => void;
+  const talk = fakeVoice({ available: true, permission: new Promise((resolve) => (grant = resolve)) });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // The press waits on the permission prompt. Its act() closes a couple of microtasks
+  // later (timers don't run once the Recap has rendered), so let it before going on.
+  const pressed = fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await Promise.resolve();
+  await Promise.resolve();
+  await fireEvent.press(screen.getByRole('button', { name: 'Type instead' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Talk instead' }));
+  await act(async () => grant(true));
+  await pressed;
+
+  expect(talk.listening()).toBe(false);
+  expect(screen.getByRole('button', { name: 'Start talking' })).toBeOnTheScreen();
+});
+
 test('switching back to talking puts the keyboard away', async () => {
   const blur = (TextInput as unknown as { prototype: { blur: jest.Mock } }).prototype.blur;
   await renderCheck('jordan', { at: '/check/jordan', voice: fakeVoice({ available: true }).voice });
@@ -310,6 +329,66 @@ test('a second tap on the mic while the permission prompt is up starts listening
 
   expect(start).toHaveBeenCalledTimes(1);
   expect(talk.listening()).toBe(true);
+});
+
+test('a second tap on the mic before the screen shows it on leaves it on, with its words and Stop', async () => {
+  const talk = fakeVoice({ available: true });
+  const start = jest.spyOn(talk.voice, 'start');
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // React holds its commits until the outer act() ends, so the second tap reaches the mic as first shown.
+  const mic = screen.getByRole('button', { name: 'Start talking' });
+  await act(async () => {
+    await fireEvent.press(mic);
+    await fireEvent.press(mic);
+  });
+
+  expect(start).toHaveBeenCalledTimes(1);
+  await talk.interim('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop talking' }));
+  expect(talk.listening()).toBe(false);
+  await talk.final('Caught up on the analytics role.');
+  expect(screen.getByLabelText(TALKED)).toHaveDisplayValue('Caught up on the analytics role.');
+});
+
+test('a tap on the mic as the keyboard takes its place doesn’t start listening', async () => {
+  let grant!: (granted: boolean) => void;
+  const talk = fakeVoice({ available: true, permission: new Promise((resolve) => (grant = resolve)) });
+  await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  // React holds its commits until the outer act() ends, so the mic is still there for the second tap.
+  const mic = screen.getByRole('button', { name: 'Start talking' });
+  let pressed!: Promise<void>;
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Type instead' }));
+    pressed = fireEvent.press(mic);
+    await Promise.resolve();
+  });
+  await act(async () => grant(true));
+  await pressed;
+
+  expect(screen.getByRole('button', { name: 'Talk instead' })).toBeOnTheScreen();
+  expect(talk.listening()).toBe(false);
+});
+
+test('Next, tapped as the last words land but before the screen shows them, keeps them', async () => {
+  const talk = fakeVoice({ available: true });
+  const { store } = await renderCheck('jordan', { at: '/check/jordan', voice: talk.voice });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Start talking' }));
+  await talk.interim('Caught up on');
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop talking' }));
+  // React holds its commits until the outer act() ends, so Next is tapped with the words so far on screen.
+  const next = screen.getByRole('button', { name: 'Next' });
+  await act(async () => {
+    await talk.final('Caught up on the analytics role.');
+    await fireEvent.press(next);
+  });
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  expect(store().conversations.at(-1)).toEqual(
+    expect.objectContaining({ personId: 'jordan', note: 'Caught up on the analytics role.' }),
+  );
 });
 
 test('Skip while talking, then closing the sheet before the last words settle, keeps nothing of the skipped answer', async () => {

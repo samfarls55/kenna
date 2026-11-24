@@ -13,6 +13,8 @@ import { useVoice } from '@/voice';
 
 const QUESTIONS = ['What did you talk about?', 'Anything to remember for next time?'] as const;
 
+type Session = { ended?: Promise<void> };
+
 /** New speech goes on the end of what's already there. */
 const addTo = (answer: string, speech: string) => [answer.trimEnd(), speech.trim()].filter(Boolean).join(' ');
 
@@ -31,23 +33,20 @@ export default function CheckSheet() {
   const field = useRef<TextInputInstance>(null);
   const [step, setStep] = useState<0 | 1>(0);
   const [answers, setAnswers] = useState(['', '']);
+  // The answers ahead of the screen: an action can come before React shows the mic's last words.
+  const latest = useRef(answers);
   // The words heard so far while the mic is on; undefined when it's off.
   const [heard, setHeard] = useState<string>();
-  // The mic's current session: the step it talks into and the words it settles once it's off.
-  // An action that turns it off takes those words over, so it clears this first.
-  const session = useRef<{ step: 0 | 1; words: Promise<string> }>(undefined);
-  // The answers with the mic's last words in, while it settles. Every action that turns
-  // the mic off, closing the sheet too, waits on this same one, so the words land once.
-  const settling = useRef<Promise<string[]>>(undefined);
+  // The mic's session, from the tap that asks for permission until its last words land. It has
+  // `ended` once the mic is on; an action that turns the mic off waits for that.
+  const session = useRef<Session>(undefined);
   // The step the User skipped: its answer, with any words the mic settles into it, is
   // dropped, even when the sheet closes while they settle.
   const skipped = useRef<0 | 1>(undefined);
   // Set while an action waits for the mic to settle, so a second tap does nothing.
   const waiting = useRef(false);
-  // Set while the microphone prompt is up, so a second tap on the mic does nothing.
-  const asking = useRef(false);
-  // The step on screen, or undefined once the sheet has gone; the mic checks it after asking for permission.
-  const here = useRef<0 | 1>(undefined);
+  // The step and input mode on screen, or undefined once the sheet has gone; the mic checks them after asking for permission.
+  const here = useRef<string>(undefined);
   // The keyboard's height while it's up. The sheet opens only at its large detent, flush
   // with the bottom of the window, so lifting its bottom by this much clears the keyboard.
   const [keyboard, setKeyboard] = useState(0);
@@ -90,36 +89,37 @@ export default function CheckSheet() {
   const person = people.find((p) => p.id === id);
   if (!person) return null;
 
-  here.current = step;
+  const place = `${step} ${inputMode}`;
+  here.current = place;
   const question = QUESTIONS[step];
   const last = step === 1;
   const listening = heard !== undefined;
   const shown = listening ? addTo(answers[step], heard) : answers[step];
-  const current = step === 0 ? [shown, answers[1]] : [answers[0], shown];
 
-  // Turns the mic off and waits for the words it settles, before the step or the sheet goes.
-  const settle = async () => {
-    const s = session.current;
-    if (settling.current || !s) return settling.current ?? current;
-    session.current = undefined;
-    voice.stop();
-    settling.current = s.words.then((words) => {
-      settling.current = undefined;
-      const final = answers.map((answer, i) => (i === s.step ? addTo(answer, words) : answer));
-      setHeard(undefined);
-      setAnswers(final);
-      return final;
-    });
-    return settling.current;
+  const write = (next: string[]) => {
+    latest.current = next;
+    setAnswers(next);
   };
-  const kept = async () => (await settle()).map((answer, i) => (i === skipped.current ? '' : answer));
+
+  // Turns the mic off and waits for its last words, before the step or the sheet goes. A mic
+  // still asking for permission never starts.
+  const settle = async () => {
+    const ended = session.current?.ended;
+    if (ended) {
+      voice.stop();
+      await ended;
+    } else {
+      session.current = undefined;
+    }
+    return latest.current.map((answer, i) => (i === skipped.current ? '' : answer));
+  };
 
   // Runs an action with the settled answers. A second tap while it waits does nothing.
   const settled = (action: (final: string[]) => void, skip = false) => () => {
     if (waiting.current) return;
     waiting.current = true;
     if (skip) skipped.current = step;
-    void kept().then((final) => {
+    void settle().then((final) => {
       waiting.current = false;
       action(final);
     });
@@ -137,7 +137,7 @@ export default function CheckSheet() {
     saveRecap(conversation, note, next);
   };
   close.current = async () => {
-    const final = await kept();
+    const final = await settle();
     if (!saved.current && final.some((a) => a.trim())) await save(final);
   };
 
@@ -147,42 +147,40 @@ export default function CheckSheet() {
   const talk = () => {
     if (!voice.available) return field.current?.focus();
     if (listening) return voice.stop();
-    if (asking.current) return;
-    asking.current = true;
+    // Asking, or on but not yet on screen.
+    if (session.current) return;
+    const s: Session = {};
+    session.current = s;
     void voice
       .requestPermission()
       .catch(() => false)
       .then((granted) => {
-        asking.current = false;
-        if (granted) listen();
-        else setInputMode('keyboard');
+        if (session.current !== s) return;
+        if (granted && here.current === place) return listen(s);
+        session.current = undefined;
+        if (!granted) setInputMode('keyboard');
       });
   };
 
-  const listen = () => {
-    if (here.current !== step) return;
-    let words!: (transcript: string) => void;
-    const s = { step, words: new Promise<string>((resolve) => (words = resolve)) };
-    session.current = s;
+  const listen = (s: Session) => {
     setHeard('');
-    voice.start({
-      onInterim: (transcript) => {
-        if (session.current === s) setHeard(transcript);
-      },
-      onFinal: (transcript) => {
-        words(transcript);
-        if (session.current !== s) return;
-        session.current = undefined;
-        setHeard(undefined);
-        setAnswers((a) => a.map((answer, i) => (i === s.step ? addTo(answer, transcript) : answer)));
-      },
-      onUnavailable: () => setInputMode('keyboard'),
-    });
+    s.ended = new Promise((resolve) =>
+      voice.start({
+        onInterim: setHeard,
+        onFinal: (transcript) => {
+          session.current = undefined;
+          setHeard(undefined);
+          write(latest.current.map((answer, i) => (i === step ? addTo(answer, transcript) : answer)));
+          resolve();
+        },
+        onUnavailable: () => setInputMode('keyboard'),
+      }),
+    );
   };
 
   const advance = (final: string[]) => {
     if (!last) {
-      setAnswers(final);
+      write(final);
       setStep(1);
       return;
     }
@@ -230,7 +228,7 @@ export default function CheckSheet() {
           ref={field}
           value={shown}
           editable={!listening}
-          onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
+          onChangeText={(text) => write(latest.current.map((answer, i) => (i === step ? text : answer)))}
           multiline
           autoFocus={inputMode === 'keyboard'}
           style={[styles.field, keyboard > 0 && styles.fieldAboveKeyboard]}
