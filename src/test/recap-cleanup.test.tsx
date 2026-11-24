@@ -76,3 +76,32 @@ test('undoing a Save before cleanup finishes leaves nothing behind', async () =>
   expect(store().conversations.slice(before)).toEqual([]);
   expect(store().people.find((p) => p.id === 'maya')!.priorContext).toBe(prior);
 });
+
+test('undoing a Recap keeps what an earlier, slower Recap added to Prior context after it', async () => {
+  let finish!: () => void;
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  let calls = 0;
+  // The first Recap's cleanup is still running when the second one is saved.
+  const cleanUp = async (text: string) => (++calls === 1 && (await done), tidy(text));
+  const { store } = await renderCheck('maya', { at: '/check/maya', voice: fakeVoice({ cleanUp }).voice });
+  const prior = store().people.find((p) => p.id === 'maya')!.priorContext;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'um, ask about the team offsite.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  // Conversation ids come from the clock, and tests are quicker than a millisecond.
+  jest.setSystemTime(Date.now() + 1000);
+  await act(() => router.push('/check/maya'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.changeText(screen.getByLabelText(NEXT_TIME), 'bring back her book.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await act(async () => finish());
+  expect(store().people.find((p) => p.id === 'maya')!.priorContext).toBe(
+    `${prior}\nBring back her book.\nAsk about the team offsite.`,
+  );
+
+  await act(() => store().undo());
+
+  expect(store().people.find((p) => p.id === 'maya')!.priorContext).toBe(`${prior}\nAsk about the team offsite.`);
+});

@@ -17,8 +17,8 @@ export type InputMode = 'voice' | 'keyboard';
 
 /** A Save or Snooze that can still be taken back, with the Person fields it changed (`prev`). */
 export type Undoable =
-  // A Save's Recap may add to Prior context, so its undo puts back the Prior context from before.
-  | { kind: 'saved'; personId: string; conversationId: string; prev: { snoozedUntil?: string; priorContext: string } }
+  // A Save's Recap may add a line to Prior context (`added`), which its undo takes out again.
+  | { kind: 'saved'; personId: string; conversationId: string; prev: { snoozedUntil?: string }; added?: string }
   | { kind: 'snoozed'; personId: string; until: string; prev: { snoozedUntil?: string } };
 
 type Store = State & {
@@ -45,6 +45,12 @@ type Store = State & {
   setInputMode: (mode: InputMode) => void;
   resetSample: () => void;
   startEmpty: () => void;
+};
+
+/** Takes out a line a Recap added to Prior context, keeping anything added after it. */
+const without = (priorContext: string, added: string) => {
+  const i = `\n${priorContext}\n`.lastIndexOf(`\n${added}\n`);
+  return i < 0 ? priorContext : (priorContext.slice(0, i) + priorContext.slice(i + added.length + 1)).trim();
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -75,7 +81,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...s,
           // A logged Conversation answers only this Person's open check.
           openCheck: s.openCheck === personId ? undefined : s.openCheck,
-          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person.snoozedUntil, priorContext: person.priorContext } },
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person.snoozedUntil } },
           // Talking ends a Snooze.
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
           conversations: [...s.conversations, saved],
@@ -93,7 +99,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: undefined,
-          people: s.people.map((p) => (p.id === u.personId ? { ...p, ...u.prev } : p)),
+          people: s.people.map((p) =>
+            p.id !== u.personId
+              ? p
+              : { ...p, ...u.prev, ...(u.kind === 'saved' && u.added && { priorContext: without(p.priorContext, u.added) }) },
+          ),
           conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
         };
       }),
@@ -119,8 +129,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const conversation = s.conversations.find((c) => c.id === conversationId);
         if (!conversation) return s;
         const added = next.trim();
+        const u = s.undoable;
         return {
           ...s,
+          undoable: u?.kind === 'saved' && u.conversationId === conversationId && added ? { ...u, added } : u,
           conversations: s.conversations.map((c) => (c.id === conversationId ? { ...c, note: note.trim() } : c)),
           people: s.people.map((p) =>
             p.id === conversation.personId && added
