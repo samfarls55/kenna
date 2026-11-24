@@ -1,38 +1,82 @@
 diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
-index 9dc9082..ede5549 100644
+index 9dc9082..028d27b 100644
 --- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
 +++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
-@@ -204,6 +204,18 @@ public class ExpoSpeechRecognitionModule: Module {
-             )
+@@ -42,6 +42,10 @@ public class ExpoSpeechRecognitionModule: Module {
+ 
+   var speechRecognizer: ExpoSpeechRecognizer?
+ 
++  // A start that hasn't reached the recognizer yet, and whether a stop has cancelled it
++  var isStarting = false
++  var startCancelled = false
++
+   // Hack for iOS 18 to detect final results
+   // See: https://forums.developer.apple.com/forums/thread/762952 for more info
+   // This is a temporary workaround until the issue is fixed in a future iOS release
+@@ -178,6 +182,8 @@ public class ExpoSpeechRecognitionModule: Module {
+ 
+     /** Start recognition with args: lang, interimResults, maxAlternatives */
+     Function("start") { (options: SpeechRecognitionOptions) in
++      self.isStarting = true
++      self.startCancelled = false
+       Task {
+         do {
+           let currentLocale = await speechRecognizer?.getLocale()
+@@ -222,6 +228,13 @@ public class ExpoSpeechRecognitionModule: Module {
+             return
            }
  
-+          // iOS ignores requiresOnDeviceRecognition on a recognizer that can't honor it and
-+          // uses the network, so refuse before the microphone opens.
-+          if options.requiresOnDeviceRecognition {
-+            guard await speechRecognizer?.supportsOnDeviceRecognition() == true else {
-+              sendErrorAndStop(
-+                error: "language-not-supported",
-+                message: "On-device recognition is not supported for \(options.lang)"
-+              )
-+              return
-+            }
++          // A cancelled start sends the stop's one "end" itself
++          self.isStarting = false
++          if self.startCancelled {
++            self.handleEnd()
++            return
 +          }
 +
-           if !options.requiresOnDeviceRecognition {
-             guard await SFSpeechRecognizer.hasAuthorizationToRecognize() else {
-               sendErrorAndStop(
-diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-index b278425..48e69c3 100644
---- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-+++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
-@@ -123,6 +123,10 @@ actor ExpoSpeechRecognizer: ObservableObject {
-     return recognizer?.locale.identifier
+           // Start recognition!
+           await speechRecognizer?.start(
+             options: options,
+@@ -261,6 +274,7 @@ public class ExpoSpeechRecognitionModule: Module {
+             }
+           )
+         } catch {
++          self.isStarting = false
+           self.sendEvent(
+             "error",
+             [
+@@ -364,6 +378,10 @@ public class ExpoSpeechRecognitionModule: Module {
+     }
+ 
+     Function("stop") { () -> Void in
++      if self.isStarting {
++        self.startCancelled = true
++        return
++      }
+       Task {
+         if let recognizer = speechRecognizer {
+           await recognizer.stop()
+@@ -433,6 +451,7 @@ public class ExpoSpeechRecognitionModule: Module {
    }
  
-+  func supportsOnDeviceRecognition() -> Bool {
-+    return recognizer?.supportsOnDeviceRecognition ?? false
-+  }
-+
-   // Update the start method signature to include volumeChangeHandler
-   @MainActor func start(
-     options: SpeechRecognitionOptions,
+   func sendErrorAndStop(error: String, message: String) {
++    isStarting = false
+     hasSeenFinalResult = false
+     previousResult = nil
+     sendEvent("error", ["error": error, "message": message])
+diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+index b278425..7bde240 100644
+--- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
++++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+@@ -215,7 +215,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     self.outputFileUrl = nil
+     self.speechStartHandler = speechStartHandler
+ 
+-    guard let recognizer, recognizer.isAvailable else {
++    // iOS ignores requiresOnDeviceRecognition on a recognizer that can't honor it and
++    // uses the network, so refuse before the microphone opens.
++    guard let recognizer, recognizer.isAvailable,
++      !options.requiresOnDeviceRecognition || recognizer.supportsOnDeviceRecognition
++    else {
+       errorHandler(RecognizerError.recognizerIsUnavailable)
+       reset(andEmitEnd: true)
+       return

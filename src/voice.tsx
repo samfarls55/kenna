@@ -59,8 +59,8 @@ function speech(recognizer: typeof ExpoSpeechRecognitionModule): Voice {
     current = undefined;
     s?.finish(unavailable);
   };
-  // Stopped while native is still making the recognizer, on first use, it ends at once and
-  // starts listening anyway; so a start for a stopped or ended session stops it again.
+  // The patched native stop cancels a start still on its way. One that slips past it has to
+  // be stopped again, so a start for a stopped or ended session does that.
   recognizer.addListener('start', () => {
     if (current && !current.stopped) return;
     busy = true;
