@@ -233,7 +233,7 @@ export default function CheckSheet() {
           onChangeText={(text) => setAnswers(step === 0 ? [text, answers[1]] : [answers[0], text])}
           multiline
           autoFocus={inputMode === 'keyboard'}
-          style={styles.field}
+          style={[styles.field, keyboard > 0 && styles.fieldAboveKeyboard]}
           accessibilityLabel={question}
         />
         <View style={styles.input}>
@@ -289,7 +289,10 @@ const styles = StyleSheet.create({
   // A long answer scrolls inside its field, which gives way first when space runs short, so Stop, Next and Save stay on screen.
   ask: { flexShrink: 1, gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
   field: { flexShrink: 1, minHeight: 96, maxHeight: 160, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.surface, textAlignVertical: 'top' },
-  input: { minHeight: 88, alignItems: 'center', justifyContent: 'center' },
+  // Above the keyboard a small iPhone (SE) has little room, so the field can shrink to about two lines.
+  fieldAboveKeyboard: { minHeight: 56 },
+  // As tall as the mic when it's there, else as tall as the toggle, which sits over the row.
+  input: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   mic: { width: 88, height: 88, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   toggle: { position: 'absolute', right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
