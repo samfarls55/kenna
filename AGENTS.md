@@ -17,9 +17,24 @@ Run Expo commands through `npx @expo/agent-cli` (see the `expo-overview` skill i
 - `npx @expo/agent-cli install <pkg>`: add a package at the SDK-compatible version.
 - `npx @expo/agent-cli dev --web --detach`: dev server; open `exp://<this machine's LAN IP>:8081` in Expo Go on the phone.
 - `npx @expo/agent-cli dev --ios --go --tunnel --detach --wait-ready --no-open`: dev server reachable from Expo Go on any network (use this when the wifi blocks the LAN link). Open `exps://<Tunnel host>` it prints; it also serves the web build.
-- `eas build --profile development` (iPhone) or `--profile development-simulator`: build the development client. After installing it, `npx @expo/agent-cli dev --ios --dev-client --tunnel --detach --wait-ready --no-open` serves the app to it. Rebuild only when native packages or `app.json` plugins change.
+- `npx @expo/agent-cli dev --ios --dev-client --tunnel --detach --wait-ready --no-open`: serves the app to the installed dev build. To make a new one, follow Dev builds below.
 - `npx tsc --noEmit`: typecheck. Run before calling work done.
 - `npm test`: Jest (jest-expo, React Native Testing Library). Run before calling work done. Tests render screens inside the real store with `renderCheck` in `src/test/render-check.tsx` and assert on what the User sees and on store data.
+
+## Dev builds
+
+EAS allows 15 iOS builds a month, and canceled or failed ones can count. A dev build holds only native code; its **fingerprint** is the hash of that code. Any folder or branch with the same fingerprint runs on the installed build, so merging, pulling, and switching worktrees need no build.
+
+Before any build:
+
+1. Find the newest finished iPhone build: `npx eas-cli build:list --platform ios --build-profile development --status finished --limit 1 --json --non-interactive`. Ask Sam whether it is the one installed.
+2. Compare the folder you want to run against it, after `npm install`: `npx eas-cli fingerprint:compare --build-id <id> --environment development --non-interactive`. It names what changed.
+3. Reuse the installed build if the fingerprints match, or if the only differences are `.gitignore`, `package.json` scripts, or the app version.
+4. Otherwise the change is native: a native package, the SDK, a patch, or native `app.json` config. Finish the code, tests, and review, then commit, so one build covers all of it.
+5. Check usage: `npx eas-cli account:usage sfarls --non-interactive --json`. Tell Sam what changed and how many builds are left, and wait for a yes. One yes covers one build.
+6. Build from the committed branch: `npx eas-cli build --profile development --platform ios --non-interactive`. If it fails, read its log and fix the cause, then ask again before retrying.
+
+Keep native work on one branch at a time; JS-only branches run beside it. When adding a native package, ask Sam which others are coming soon so they share the build. Register new iPhones (`npx eas-cli device:create`) before building. Use the `development-simulator` profile only when Sam asks for it, since it spends the same limit.
 
 ## Current state
 
