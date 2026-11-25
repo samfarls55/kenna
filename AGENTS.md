@@ -32,7 +32,7 @@ Before any build:
 3. Reuse the installed build if the fingerprints match, or if the only differences are `.gitignore`, `package.json` scripts, or the app version.
 4. Otherwise the change is native: a native package, the SDK, a patch, or native `app.json` config. Finish the code, tests, and review, then commit, so one build covers all of it.
 5. Check usage: `npx eas-cli account:usage sfarls --non-interactive --json`. Tell Sam what changed and how many builds are left, and wait for a yes. One yes covers one build.
-6. Build from the committed branch: `npx eas-cli build --profile development --platform ios --non-interactive`. If it fails, read its log and fix the cause, then ask again before retrying.
+6. Build from the committed branch: `npx eas-cli build --profile development --platform ios --non-interactive`. For the first iPhone build, or after registering a new iPhone, Sam runs it without `--non-interactive` to sign in to Apple and create the signing profile. If it fails, read its log and fix the cause, then ask again before retrying.
 
 Keep native work on one branch at a time; JS-only branches run beside it. When adding a native package, ask Sam which others are coming soon so they share the build. Register new iPhones (`npx eas-cli device:create`) before building. Use the `development-simulator` profile only when Sam asks for it, since it spends the same limit.
 
