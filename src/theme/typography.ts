@@ -1,4 +1,4 @@
-import type { TextStyle } from 'react-native';
+import { useWindowDimensions, type TextStyle } from 'react-native';
 
 import { colors } from './colors';
 
@@ -21,3 +21,11 @@ export const type = {
   subhead: { fontFamily: fonts.body, fontSize: 15, color: colors.secondaryText },
   footnote: { fontFamily: fonts.medium, fontSize: 13, color: colors.secondaryText },
 } as const satisfies Record<string, TextStyle>;
+
+/**
+ * True at the iOS accessibility text sizes (AX1 and up; xxxLarge is 1.35), like SwiftUI's
+ * isAccessibilitySize. Rows stack there instead of squeezing their text.
+ */
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale > 1.4;
+}

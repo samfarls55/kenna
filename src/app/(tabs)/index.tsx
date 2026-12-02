@@ -9,7 +9,7 @@ import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { callName, daysBetween, lastConversation, queue, shortDate, upcoming, type Standing } from '@/domain/people';
 import { useStore } from '@/store';
-import { colors, motion, radius, spacing, useColors } from '@/theme';
+import { colors, motion, radius, spacing, useColors, useLargeText } from '@/theme';
 import { useCall } from '@/use-call';
 
 /** How far back "Recently talked" reaches. */
@@ -57,6 +57,7 @@ export default function TodayScreen() {
   const { people, conversations, today } = useStore();
   const call = useCall();
   const c = useColors();
+  const big = useLargeText();
 
   const due = queue(people, conversations, today);
   const comingUp = upcoming(people, conversations, today)
@@ -105,19 +106,26 @@ export default function TodayScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${upNext ? `${i + 1}, ` : 'Coming up, '}${p.name}, ${last}`}
             accessibilityHint="Opens notes and history"
-            style={(state) => [styles.who, pressed(state)]}>
-            <Text variant="rank" numberOfLines={1} adjustsFontSizeToFit style={styles.number}>
-              {upNext ? i + 1 : ''}
-            </Text>
-            <Photo name={p.name} source={p.photo} size={next ? 56 : 40} />
-            <View style={styles.grow}>
+            style={(state) => [styles.who, big && styles.stacked, pressed(state)]}>
+            {/* At accessibility text sizes the name drops below the number and photo and gets the full width. */}
+            <View style={styles.badge}>
+              {big ? (
+                upNext && <Text variant="rank">{i + 1}</Text>
+              ) : (
+                <Text variant="rank" numberOfLines={1} adjustsFontSizeToFit style={styles.number}>
+                  {upNext ? i + 1 : ''}
+                </Text>
+              )}
+              <Photo name={p.name} source={p.photo} size={next ? 56 : 40} />
+            </View>
+            <View style={!big && styles.grow}>
               <Text variant={next ? 'title' : 'headline'} numberOfLines={2}>
                 {p.name}
               </Text>
               <Text variant="footnote">{last}</Text>
             </View>
           </Pressable>
-          <View style={styles.indent}>
+          <View style={[styles.indent, big && styles.flush]}>
             {p.priorContext ? (
               <Text variant="callout" numberOfLines={next ? LINES.next : LINES.rest}>
                 {p.priorContext}
@@ -241,7 +249,8 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
 
   row: { paddingHorizontal: spacing.md, gap: spacing.md },
-  recent: { width: 68, alignItems: 'center', gap: spacing.xs },
+  // A minimum, not a fixed width: at large text sizes the first name widens its spot instead of truncating.
+  recent: { minWidth: 68, alignItems: 'center', gap: spacing.xs },
   ring: { padding: 2, borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.quiet },
   recentName: { color: colors.text },
 
@@ -249,8 +258,11 @@ const styles = StyleSheet.create({
   first: { borderTopWidth: 0, paddingTop: 0 },
   faded: { opacity: 0.55 },
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   number: { width: NUMBER },
   indent: { gap: spacing.sm, paddingLeft: NUMBER + spacing.sm },
+  flush: { paddingLeft: 0 },
 
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
