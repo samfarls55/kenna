@@ -32,8 +32,10 @@ export default function PersonScreen() {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <Scroll contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header">{person.name}</Text>
+    <Scroll testID="person-screen" contentContainerStyle={styles.content}>
+      <Text testID="person-name" accessibilityRole="header">
+        {person.name}
+      </Text>
       <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
       <Photo name={person.name} source={person.photo} size={76} />
       <Text>{metaLine(person, s.last)}</Text>

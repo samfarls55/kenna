@@ -100,6 +100,7 @@ export default function TodayScreen() {
       <Animated.View key={p.id} entering={FadeIn.duration(motion.base).delay(i * 50)} exiting={FadeOut.duration(motion.fast)} layout={settle}>
         <View style={[styles.entry, i === 0 && styles.first, !upNext && styles.faded]}>
           <Pressable
+            testID={`today-person-${p.id}`}
             onPress={() => router.push(`/person/${p.id}`)}
             accessibilityRole="button"
             accessibilityLabel={`${upNext ? `${i + 1}, ` : 'Coming up, '}${p.name}, ${last}`}
@@ -176,7 +177,7 @@ export default function TodayScreen() {
   };
 
   return (
-    <Scroll contentContainerStyle={styles.content}>
+    <Scroll testID="today-screen" contentContainerStyle={styles.content}>
       {recent.length > 0 && (
         <View style={styles.section}>
           <Text variant="footnote" accessibilityRole="header" style={styles.edge}>

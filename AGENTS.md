@@ -19,6 +19,10 @@ Run Expo commands through `npx @expo/agent-cli` (see the `expo-overview` skill i
 - `npx @expo/agent-cli dev --ios --go --tunnel --detach --wait-ready --no-open`: dev server reachable from Expo Go on any network (use this when the wifi blocks the LAN link). Open `exps://<Tunnel host>` it prints; it also serves the web build.
 - `npx tsc --noEmit`: typecheck. Run before calling work done.
 
+## iOS check
+
+Visual review in Kenna means the iOS check: follow the `ios-check` skill in home. Flows live in `.maestro/`. People are in-memory sample data, so flows start with a plain `launchApp` and skip `clearState`.
+
 ## Current state
 
 People and Conversations are in-memory sample data (`src/domain/people.ts`). Real Contacts and on-device storage come next.
