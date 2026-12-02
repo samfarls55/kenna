@@ -4,6 +4,8 @@ name: ios-check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ios-check] # TEMP: registers the workflow; remove before merge
 
 permissions:
   contents: read
