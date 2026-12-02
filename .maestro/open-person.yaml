@@ -1,0 +1,25 @@
+# Today → scroll the feed → open a Person.
+appId: com.samfarls.kenna
+name: Open a person from Today
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: today-screen
+    timeout: 60000
+- takeScreenshot: 01-today
+- scrollUntilVisible:
+    element:
+      id: today-person-maya
+    direction: DOWN
+- takeScreenshot: 02-today-maya-visible
+- tapOn:
+    id: today-person-maya
+- extendedWaitUntil:
+    visible:
+      id: person-screen
+    timeout: 10000
+- assertVisible:
+    id: person-name
+- takeScreenshot: 03-person

@@ -1,0 +1,17 @@
+# Runs every flow in .maestro/ on an iOS simulator. Start it with:
+#   gh workflow run ios-check --ref <branch>
+name: ios-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-check:
+    uses: samfarls55/ios-check/.github/workflows/ios-check.yml@main
