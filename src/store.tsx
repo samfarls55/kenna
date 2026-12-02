@@ -9,13 +9,17 @@ type State = {
   openCheck?: string; // person id with an unanswered "Did you talk?"
   undoable?: Undoable; // the last Save or Snooze, while it can be undone
   labelRhythms: Record<Label, number>;
+  /** How the User last answered a Recap; the next one opens the same way. A setting, but not in Settings. */
+  inputMode: InputMode;
 };
 
-/** A Save or Snooze that can still be taken back, with what it changed on the Person. */
-export type Undoable = (
-  | { kind: 'saved'; personId: string; conversationId: string }
-  | { kind: 'snoozed'; personId: string; until: string }
-) & { prev: { snoozedUntil?: string } };
+export type InputMode = 'voice' | 'keyboard';
+
+/** A Save or Snooze that can still be taken back, with the Person fields it changed (`prev`). */
+export type Undoable =
+  // A Save's Recap may add a line to Prior context (`added`), which its undo takes out again.
+  | { kind: 'saved'; personId: string; conversationId: string; prev: { snoozedUntil?: string }; added?: string }
+  | { kind: 'snoozed'; personId: string; until: string; prev: { snoozedUntil?: string } };
 
 type Store = State & {
   refreshToday: () => void;
@@ -28,19 +32,32 @@ type Store = State & {
   editConversation: (id: string, note: string) => void;
   deleteConversation: (id: string) => void;
   editPriorContext: (personId: string, priorContext: string) => void;
+  /**
+   * Writes a Recap's answers: the note onto its Conversation, and `next` on a new line at the end
+   * of the Person's Prior context (never replacing it; empty text adds nothing). Does nothing once
+   * the Conversation is gone, such as after the Save was undone.
+   */
+  saveRecap: (conversationId: string, note: string, next: string) => void;
   setPhone: (personId: string, phone: string) => void;
   snooze: (personId: string, until: string | undefined) => void;
   /** Changes a Label's Rhythm. People with their own Rhythm keep it. */
   setLabelRhythm: (label: Label, days: number) => void;
+  setInputMode: (mode: InputMode) => void;
   resetSample: () => void;
   startEmpty: () => void;
+};
+
+/** Takes out a line a Recap added to Prior context, keeping anything added after it. */
+const without = (priorContext: string, added: string) => {
+  const i = `\n${priorContext}\n`.lastIndexOf(`\n${added}\n`);
+  return i < 0 ? priorContext : (priorContext.slice(0, i) + priorContext.slice(i + added.length + 1)).trim();
 };
 
 const StoreContext = createContext<Store | null>(null);
 
 function initial(): State {
   const today = isoDay(new Date());
-  return { today, ...samplePeople(today), labelRhythms: LABEL_RHYTHMS };
+  return { today, ...samplePeople(today), labelRhythms: LABEL_RHYTHMS, inputMode: 'voice' };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -59,12 +76,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const id = `c${Date.now()}`;
       setState((s) => {
         const saved = { id, personId, date: s.today, note: '' };
-        const person = s.people.find((p) => p.id === personId);
+        const person = s.people.find((p) => p.id === personId)!;
         return {
           ...s,
           // A logged Conversation answers only this Person's open check.
           openCheck: s.openCheck === personId ? undefined : s.openCheck,
-          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person?.snoozedUntil } },
+          undoable: { kind: 'saved', personId, conversationId: id, prev: { snoozedUntil: person.snoozedUntil } },
           // Talking ends a Snooze.
           people: s.people.map((p) => (p.id === personId ? { ...p, snoozedUntil: undefined } : p)),
           conversations: [...s.conversations, saved],
@@ -72,8 +89,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return id;
     },
-    // Puts the Person back as they were: a Snooze lifts (or the old one returns). An answered
-    // check stays answered; reopening it would force the check dialog up again.
+    // Puts the Person back as they were: a Snooze lifts (or the old one returns), and a Save's
+    // Recap addition to Prior context comes off. An answered check stays answered; reopening it
+    // would force the check dialog up again.
     undo: () =>
       setState((s) => {
         const u = s.undoable;
@@ -81,7 +99,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return {
           ...s,
           undoable: undefined,
-          people: s.people.map((p) => (p.id === u.personId ? { ...p, snoozedUntil: u.prev.snoozedUntil } : p)),
+          people: s.people.map((p) =>
+            p.id !== u.personId
+              ? p
+              : { ...p, ...u.prev, ...(u.kind === 'saved' && u.added && { priorContext: without(p.priorContext, u.added) }) },
+          ),
           conversations: u.kind === 'saved' ? s.conversations.filter((c) => c.id !== u.conversationId) : s.conversations,
         };
       }),
@@ -102,6 +124,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...s,
         people: s.people.map((p) => (p.id === personId ? { ...p, priorContext: priorContext.trim() } : p)),
       })),
+    saveRecap: (conversationId, note, next) =>
+      setState((s) => {
+        const conversation = s.conversations.find((c) => c.id === conversationId);
+        if (!conversation) return s;
+        const added = next.trim();
+        const u = s.undoable;
+        return {
+          ...s,
+          undoable: u?.kind === 'saved' && u.conversationId === conversationId && added ? { ...u, added } : u,
+          // The Recap's note lands only on a note still empty: one the User wrote meanwhile stays.
+          conversations: s.conversations.map((c) => (c.id === conversationId && c.note === '' ? { ...c, note: note.trim() } : c)),
+          people: s.people.map((p) =>
+            p.id === conversation.personId && added
+              ? { ...p, priorContext: p.priorContext ? `${p.priorContext}\n${added}` : added }
+              : p,
+          ),
+        };
+      }),
     setPhone: (personId, phone) =>
       setState((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, phone } : p)) })),
     snooze: (personId, until) =>
@@ -124,8 +164,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         labelRhythms: { ...s.labelRhythms, [label]: days },
         people: s.people.map((p) => (p.label === label && !p.ownRhythm ? { ...p, rhythmDays: days } : p)),
       })),
+    setInputMode: (inputMode) => setState((s) => ({ ...s, inputMode })),
     resetSample: () => setState(initial),
-    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], labelRhythms: s.labelRhythms })),
+    startEmpty: () => setState((s) => ({ today: s.today, people: [], conversations: [], labelRhythms: s.labelRhythms, inputMode: s.inputMode })),
   };
 
   return <StoreContext value={store}>{children}</StoreContext>;

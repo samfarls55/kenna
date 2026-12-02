@@ -42,19 +42,14 @@ These rules were decided for the first version of this app (Been Awhile) and sti
 - **Rhythms:** each Label has a Rhythm in days. A Person follows their Label's Rhythm until the User sets one just for them.
 - **Recommendations:** a Person is due on their last Conversation date plus their Rhythm. Recommendations are ordered by days overdue. There is no hidden priority score. Snooze hides a Person until a chosen date without changing their Rhythm.
 - **Conversations:** calls start through iOS (phone, FaceTime Audio, or FaceTime Video). After a call started from Kenna, the User confirms whether a Conversation happened. Failed attempts are not kept.
-- **Capture:** saving a Conversation never requires a note. Dictation is the preferred way to capture a note. Later notes never overwrite earlier ones, and the User may correct their own note.
-- **AI:** on-device Apple models only. AI cleans up the note automatically on save. If cleanup fails, the original note is saved unchanged. AI may propose Follow-ups, Prior-context changes, birthdays, and other important dates. The User approves each proposal.
+- **Capture:** saving a Conversation never requires a note. After each Conversation, a Recap asks the same two questions, one at a time: "What did you talk about?" becomes the note, and "Anything to remember for next time?" is added to the Person's Prior context without replacing it. Every question can be skipped. Dictation is the preferred way to answer, through a dedicated dictation button in the app. Later notes never overwrite earlier ones, and the User may correct their own note.
+- **AI:** on-device Apple models only. AI cleans up the note automatically on save. The cleaned note replaces what the User said; the original isn't kept. If cleanup fails, the original note is saved unchanged. AI may propose Follow-ups, Prior-context changes, birthdays, and other important dates. The User approves each proposal.
 - **System handoffs:** confirmed birthdays go to iPhone Contacts and other dates go to Apple Calendar. Kenna keeps no copy of either.
 - **Notifications:** one grouped alert when People are due, a Sunday summary, and one grouped alert for due Follow-ups.
 - **Privacy:** all data stays on the phone, in iOS-protected storage. No account, no backend, and no telemetry. Device backup and JSON export are allowed.
 - **Photos:** every Person always shows the image their iPhone contact has, the same one Contacts and Messages show: a photo, a Memoji, or a styled monogram the User set there. Kenna copies it and never restyles it. With no contact image, Kenna shows plain initials the way Messages does. A missing photo never changes a layout.
 
 **Out of scope for the first release:** Android, web, accounts, shared or team use. Texts, email, social media, and in-person meetings as tracked Conversation types.
-
-**Open questions:**
-
-- A dedicated dictation button in the app, or the keyboard's dictation?
-- Should capture offer two or three guiding questions instead of one blank note?
 
 ## Brand Commitments
 

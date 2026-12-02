@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Text } from '@/components/text';
 import { callName, dayDate } from '@/domain/people';
-import { useStore, type Undoable } from '@/store';
+import { useStore } from '@/store';
 
 const SHOW_MS = 8000;
 
@@ -24,12 +24,14 @@ export function UndoBar() {
   const pathname = usePathname();
   const [screenReader, setScreenReader] = useState(false);
   // The screen the bar landed on; leaving it dismisses the bar.
-  const landed = useRef<{ for: Undoable; path: string } | undefined>(undefined);
+  const landed = useRef<{ for: string | undefined; path: string } | undefined>(undefined);
   // A Save is recorded at "Yes" and a Snooze at its choice, while their sheet is still open.
   // Wait until it has closed so the bar, and its time, land on the screen underneath.
   const inSheet = segments[0] === 'check' || segments[0] === 'snooze';
   const person = undoable && people.find((p) => p.id === undoable.personId);
   const name = person ? callName(person.name) : '';
+  // One Save or Snooze, however often the store rewrites it (a Recap's cleanup lands after the sheet closes).
+  const shown = !undoable ? undefined : undoable.kind === 'saved' ? undoable.conversationId : `${undoable.personId}:${undoable.until}`;
   const message = !undoable
     ? ''
     : undoable.kind === 'saved'
@@ -45,26 +47,28 @@ export function UndoBar() {
   }, []);
 
   useEffect(() => {
+    // Once the bar is gone, forget where it landed: the same Snooze again is a new one.
+    if (!undoable) landed.current = undefined;
     if (!undoable || inSheet) return;
-    if (landed.current?.for !== undoable) landed.current = { for: undoable, path: pathname };
+    if (!landed.current || landed.current.for !== shown) landed.current = { for: shown, path: pathname };
     else if (landed.current.path !== pathname) dismissUndo();
     // dismissUndo only calls setState, so a stale copy is fine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undoable, inSheet, pathname]);
+  }, [shown, inSheet, pathname]);
 
   useEffect(() => {
     if (!undoable || inSheet) return;
     AccessibilityInfo.announceForAccessibility(`${message}. Undo is at the bottom of the screen.`);
     // Announce once per Save or Snooze, not again when the message's inputs change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undoable, inSheet]);
+  }, [shown, inSheet]);
 
   useEffect(() => {
     if (!undoable || inSheet || screenReader) return;
     const timer = setTimeout(dismissUndo, SHOW_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undoable, inSheet, screenReader]);
+  }, [shown, inSheet, screenReader]);
 
   if (!undoable || inSheet) return null;
 

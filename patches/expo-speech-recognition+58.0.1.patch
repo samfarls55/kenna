@@ -1,0 +1,555 @@
+diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
+index 9dc9082..734339c 100644
+--- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
++++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognitionModule.swift
+@@ -40,6 +40,8 @@ private func legacyResolveBlock(for promise: Promise) -> EXPromiseResolveBlock {
+ 
+ public class ExpoSpeechRecognitionModule: Module {
+ 
++  // The latest start's session. `start` and `stop` run on JavaScript's thread, so it's there for
++  // a stop as soon as the start is accepted, and they never race over it.
+   var speechRecognizer: ExpoSpeechRecognizer?
+ 
+   // Hack for iOS 18 to detect final results
+@@ -177,98 +179,83 @@ public class ExpoSpeechRecognitionModule: Module {
+     }
+ 
+     /** Start recognition with args: lang, interimResults, maxAlternatives */
+-    Function("start") { (options: SpeechRecognitionOptions) in
++    Function("start") { (options: SpeechRecognitionOptions) -> Void in
++      let previous = self.speechRecognizer
++      let session = ExpoSpeechRecognizer()
++      self.speechRecognizer = session
+       Task {
+-        do {
+-          let currentLocale = await speechRecognizer?.getLocale()
+-
+-          // Reset the previous result
+-          self.previousResult = nil
+-
+-          // Re-create the speech recognizer when locales change
+-          if self.speechRecognizer == nil || currentLocale != options.lang {
+-            guard let locale = resolveLocale(localeIdentifier: options.lang) else {
+-              let availableLocales = SFSpeechRecognizer.supportedLocales().map { $0.identifier }
+-                .joined(separator: ", ")
+-
+-              sendErrorAndStop(
+-                error: "language-not-supported",
+-                message:
+-                  "Locale \(options.lang) is not supported by the speech recognizer. Available locales: \(availableLocales)"
+-              )
+-              return
+-            }
++        // Only the latest session can be stopped, so none may outlive the next start
++        await previous?.abort()
+ 
+-            self.speechRecognizer = try await ExpoSpeechRecognizer(
+-              locale: locale
+-            )
+-          }
++        guard let locale = self.resolveLocale(localeIdentifier: options.lang) else {
++          let availableLocales = SFSpeechRecognizer.supportedLocales().map { $0.identifier }
++            .joined(separator: ", ")
+ 
+-          if !options.requiresOnDeviceRecognition {
+-            guard await SFSpeechRecognizer.hasAuthorizationToRecognize() else {
+-              sendErrorAndStop(
+-                error: "not-allowed",
+-                message: RecognizerError.notAuthorizedToRecognize.message
+-              )
+-              return
+-            }
+-          }
++          self.sendErrorAndStop(
++            error: "language-not-supported",
++            message:
++              "Locale \(options.lang) is not supported by the speech recognizer. Available locales: \(availableLocales)"
++          )
++          return
++        }
+ 
+-          guard await AVAudioSession.sharedInstance().hasPermissionToRecord() else {
+-            sendErrorAndStop(
++        if !options.requiresOnDeviceRecognition {
++          guard await SFSpeechRecognizer.hasAuthorizationToRecognize() else {
++            self.sendErrorAndStop(
+               error: "not-allowed",
+-              message: RecognizerError.notPermittedToRecord.message
++              message: RecognizerError.notAuthorizedToRecognize.message
+             )
+             return
+           }
++        }
+ 
+-          // Start recognition!
+-          await speechRecognizer?.start(
+-            options: options,
+-            resultHandler: { [weak self] result in
+-              self?.handleRecognitionResult(result, maxAlternatives: options.maxAlternatives)
+-            },
+-            errorHandler: { [weak self] error in
+-              self?.handleRecognitionError(error)
+-            },
+-            endHandler: { [weak self] in
+-              self?.handleEnd()
+-            },
+-            startHandler: { [weak self] in
+-              self?.sendEvent("start")
+-            },
+-            speechStartHandler: { [weak self] in
+-              self?.sendEvent("speechstart")
+-            },
+-            audioStartHandler: { [weak self] filePath, timestamp in
+-              if let filePath: String {
+-                let uri = filePath.hasPrefix("file://") ? filePath : "file://" + filePath
+-                self?.sendEvent("audiostart", ["uri": uri, "timestamp": timestamp])
+-              } else {
+-                self?.sendEvent("audiostart", ["uri": nil, "timestamp": timestamp])
+-              }
+-            },
+-            audioEndHandler: { [weak self] filePath, timestamp in
+-              if let filePath: String {
+-                let uri = filePath.hasPrefix("file://") ? filePath : "file://" + filePath
+-                self?.sendEvent("audioend", ["uri": uri, "timestamp": timestamp])
+-              } else {
+-                self?.sendEvent("audioend", ["uri": nil, "timestamp": timestamp])
+-              }
+-            },
+-            volumeChangeHandler: { [weak self] value in
+-              self?.sendEvent("volumechange", ["value": value])
+-            }
+-          )
+-        } catch {
+-          self.sendEvent(
+-            "error",
+-            [
+-              "error": "not-allowed",
+-              "message": error.localizedDescription,
+-            ]
++        guard await AVAudioSession.sharedInstance().hasPermissionToRecord() else {
++          self.sendErrorAndStop(
++            error: "not-allowed",
++            message: RecognizerError.notPermittedToRecord.message
+           )
++          return
+         }
++
++        // Start recognition!
++        await session.start(
++          locale: locale,
++          options: options,
++          resultHandler: { [weak self] result in
++            self?.handleRecognitionResult(result, maxAlternatives: options.maxAlternatives)
++          },
++          errorHandler: { [weak self] error in
++            self?.handleRecognitionError(error)
++          },
++          endHandler: { [weak self] in
++            self?.handleEnd()
++          },
++          startHandler: { [weak self] in
++            self?.sendEvent("start")
++          },
++          speechStartHandler: { [weak self] in
++            self?.sendEvent("speechstart")
++          },
++          audioStartHandler: { [weak self] filePath, timestamp in
++            if let filePath: String {
++              let uri = filePath.hasPrefix("file://") ? filePath : "file://" + filePath
++              self?.sendEvent("audiostart", ["uri": uri, "timestamp": timestamp])
++            } else {
++              self?.sendEvent("audiostart", ["uri": nil, "timestamp": timestamp])
++            }
++          },
++          audioEndHandler: { [weak self] filePath, timestamp in
++            if let filePath: String {
++              let uri = filePath.hasPrefix("file://") ? filePath : "file://" + filePath
++              self?.sendEvent("audioend", ["uri": uri, "timestamp": timestamp])
++            } else {
++              self?.sendEvent("audioend", ["uri": nil, "timestamp": timestamp])
++            }
++          },
++          volumeChangeHandler: { [weak self] value in
++            self?.sendEvent("volumechange", ["value": value])
++          }
++        )
+       }
+     }
+ 
+@@ -364,12 +351,9 @@ public class ExpoSpeechRecognitionModule: Module {
+     }
+ 
+     Function("stop") { () -> Void in
++      let session = self.speechRecognizer
+       Task {
+-        if let recognizer = speechRecognizer {
+-          await recognizer.stop()
+-        } else {
+-          sendEvent("end")
+-        }
++        await session?.stopListening()
+       }
+     }
+ 
+@@ -432,9 +416,8 @@ public class ExpoSpeechRecognitionModule: Module {
+     return nil
+   }
+ 
++  /// Ends a start refused before its session began, so this is the session's one "end"
+   func sendErrorAndStop(error: String, message: String) {
+-    hasSeenFinalResult = false
+-    previousResult = nil
+     sendEvent("error", ["error": error, "message": message])
+     sendEvent("end")
+   }
+diff --git a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+index b278425..8cf6d4e 100644
+--- a/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
++++ b/node_modules/expo-speech-recognition/ios/ExpoSpeechRecognizer.swift
+@@ -29,6 +29,9 @@ enum RecognizerError: Error {
+   }
+ }
+ 
++/// One session. Each start makes its own, so nothing left over from an earlier session can end
++/// it. A stop holds whenever it lands, and the session sends one "end", once its microphone is
++/// off for good.
+ actor ExpoSpeechRecognizer: ObservableObject {
+   private var options: SpeechRecognitionOptions?
+   private var audioEngine: AVAudioEngine?
+@@ -42,6 +45,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   private var audioSessionRouteChangeObserver: NSObjectProtocol?
+   /// Whether the recognizer has been stopped by the user or the timer has timed out
+   private var stoppedListening = false
++  /// Whether the session is over, with its "end" sent or on the way
++  private var ended = false
+   /// Epoch milliseconds when the audio engine stopped
+   private var audioEndTimestampMillis: Double?
+ 
+@@ -52,21 +57,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   @MainActor var audioEndHandler: ((String?, Double) -> Void)?
+   @MainActor var volumeChangeHandler: ((Float) -> Void)?
+   @MainActor var errorHandler: ((Error) -> Void)?
+-
+-  /// Initializes a new speech recognizer. If this is the first time you've used the class, it
+-  /// requests access to the speech recognizer and the microphone.
+-  init(
+-    locale: Locale
+-  ) async throws {
+-
+-    recognizer = SFSpeechRecognizer(
+-      locale: locale
+-    )
+-
+-    guard recognizer != nil else {
+-      throw RecognizerError.nilRecognizer
+-    }
+-  }
++  /// Whether "end" has gone to JavaScript
++  @MainActor private var endSent = false
+ 
+   /// Returns a suitable audio format to use for the speech recognition task and audio file recording.
+   private static func getAudioFormat(forEngine engine: AVAudioEngine) -> AVAudioFormat {
+@@ -119,12 +111,9 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     return engine.inputNode.outputFormat(forBus: 0)
+   }
+ 
+-  func getLocale() -> String? {
+-    return recognizer?.locale.identifier
+-  }
+-
+   // Update the start method signature to include volumeChangeHandler
+   @MainActor func start(
++    locale: Locale,
+     options: SpeechRecognitionOptions,
+     resultHandler: @escaping (SFSpeechRecognitionResult) -> Void,
+     errorHandler: @escaping (Error) -> Void,
+@@ -141,6 +130,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     self.errorHandler = errorHandler
+     Task {
+       await startRecognizer(
++        locale: locale,
+         options: options,
+         resultHandler: resultHandler,
+         errorHandler: errorHandler,
+@@ -151,28 +141,14 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     }
+   }
+ 
+-  /// Stops the speech recognizer.
+-  /// Attempts to emit a final result if the speech recognizer is still running.
+-  @MainActor func stop() {
+-    Task {
+-      let taskState = await task?.state
+-      // Check if the recognizer is running
+-      // If it is, then just run the stopListening function
+-      if taskState == .running || taskState == .starting {
+-        await stopListening()
+-      } else {
+-        // Task isn't likely running, just reset and emit an end event
+-        await reset(andEmitEnd: true)
+-      }
+-    }
+-  }
+-
+   /// Cancels the current speech recognition task.
+-  /// This is different from `stop` in that the recognition task is immediately cancelled and no
+-  /// final result is emitted.
+-  @MainActor func abort() {
+-    Task {
+-      await reset(andEmitEnd: true)
++  /// This is different from `stopListening` in that the recognition task is immediately cancelled
++  /// and no final result is emitted.
++  func abort() {
++    stopListening()
++    // Without a task, startRecognizer is yet to run and ends the session itself, or it's over
++    if task != nil {
++      reset()
+     }
+   }
+ 
+@@ -200,6 +176,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   ///
+   /// Creates a `SFSpeechRecognitionTask` that transcribes speech to text until you call `stop()`.
+   private func startRecognizer(
++    locale: Locale,
+     options: SpeechRecognitionOptions,
+     resultHandler: @escaping (SFSpeechRecognitionResult) -> Void,
+     errorHandler: @escaping (Error) -> Void,
+@@ -207,17 +184,23 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     speechStartHandler: @escaping () -> Void,
+     audioStartHandler: @escaping (String?, Double) -> Void
+   ) {
+-    // Reset the speech recognizer before starting
+-    reset(andEmitEnd: false)
++    // Stopped before it could begin
++    guard !stoppedListening else {
++      reset()
++      return
++    }
+ 
++    self.recognizer = SFSpeechRecognizer(locale: locale)
+     self.options = options
+-    self.request = nil
+-    self.outputFileUrl = nil
+     self.speechStartHandler = speechStartHandler
+ 
+-    guard let recognizer, recognizer.isAvailable else {
+-      errorHandler(RecognizerError.recognizerIsUnavailable)
+-      reset(andEmitEnd: true)
++    // iOS ignores requiresOnDeviceRecognition on a recognizer that can't honor it and
++    // uses the network, so refuse before the microphone opens.
++    guard let recognizer, recognizer.isAvailable,
++      !options.requiresOnDeviceRecognition || recognizer.supportsOnDeviceRecognition
++    else {
++      emit { errorHandler(RecognizerError.recognizerIsUnavailable) }
++      reset()
+       return
+     }
+ 
+@@ -247,14 +230,17 @@ actor ExpoSpeechRecognizer: ObservableObject {
+         isSourcedFromFile: isSourcedFromFile
+       )
+ 
+-      // Emit the "start" event to indicate that speech recognition has started
+-      startHandler()
++      let filePath = outputFileUrl?.absoluteString
++      emit {
++        // Emit the "start" event to indicate that speech recognition has started
++        startHandler()
+ 
+-      // If user has opted in to recording, emit an "audiostart" event with the path
+-      audioStartHandler(outputFileUrl?.absoluteString, audioStartTimestampMillis)
++        // If user has opted in to recording, emit an "audiostart" event with the path
++        audioStartHandler(filePath, audioStartTimestampMillis)
++      }
+     } catch {
+-      errorHandler(error)
+-      reset(andEmitEnd: true)
++      emit { errorHandler(error) }
++      reset()
+     }
+   }
+ 
+@@ -487,20 +473,31 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     speechStartHandler = nil
+   }
+ 
++  /// Sends JavaScript one of this session's events. They all go through the main queue, which keeps
++  /// them in the order they came, and nothing follows "end".
++  nonisolated private func emit(_ event: @escaping @MainActor () -> Void) {
++    DispatchQueue.main.async {
++      if !self.endSent {
++        event()
++      }
++    }
++  }
++
+   private func end() {
+     let filePath = self.outputFileUrl?.absoluteString
+     let timestamp = audioEndTimestampMillis ?? Date().timeIntervalSince1970 * 1000
+     outputFileUrl = nil
+-    Task {
+-      await MainActor.run {
+-        self.audioEndHandler?(filePath, timestamp)
+-        self.audioEndHandler = nil
+-        self.endHandler?()
+-      }
++    emit {
++      self.audioEndHandler?(filePath, timestamp)
++      self.audioEndHandler = nil
++      self.endSent = true
++      self.endHandler?()
+     }
+   }
+ 
+-  private func stopListening() {
++  /// Turns the microphone off and has iOS finish with a final result. Before startRecognizer
++  /// runs, it keeps the microphone from ever opening.
++  func stopListening() {
+     // Prevent double entry
+     // e.g. when the user presses the stop button twice
+     // or timer timeout + user interaction
+@@ -520,15 +517,32 @@ actor ExpoSpeechRecognizer: ObservableObject {
+       audioEngine = nil
+     }
+ 
+-    task?.finish()
++    guard let task else {
++      return
++    }
++    task.finish()
++
++    // iOS doesn't promise to call back after finish, so end without a final result if it hasn't.
++    // Callbacks may be waiting on the main thread by then, so wait behind them on iOS's callback
++    // queue. It hands DispatchQueue.main one at a time, so waiting there would pass the rest.
++    Task {
++      try? await Task.sleep(nanoseconds: 3_000_000_000)
++      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
++        OperationQueue.main.addOperation {
++          continuation.resume()
++        }
++      }
++      self.reset()
++    }
+   }
+ 
+-  /// Reset the speech recognizer.
+-  private func reset(andEmitEnd: Bool = false) {
+-    let taskWasRunning = task != nil
+-    let shouldEmitEndEvent = andEmitEnd || taskWasRunning || stoppedListening
++  /// Ends the session: turns everything off, then sends "end". Only the first call does anything.
++  private func reset() {
++    if ended {
++      return
++    }
++    ended = true
+ 
+-    stoppedListening = false
+     task?.cancel()
+     audioEngine?.stop()
+     if audioEngine != nil && audioEndTimestampMillis == nil {
+@@ -560,17 +574,8 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     speechStartHandler = nil
+     invalidateDetectionTimer()
+ 
+-    // If the task was running, emit the end handler
+-    // This avoids emitting the end handler multiple times
+-    // Unless we really need to emit the end event
+-    // (e.g. in the case of a setup error)
+     print("SpeechRecognizer: end")
+-    if shouldEmitEndEvent {
+-      Task { @MainActor in
+-        self.errorHandler = nil
+-      }
+-      end()
+-    }
++    end()
+     audioEndTimestampMillis = nil
+   }
+ 
+@@ -585,9 +590,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     // These won't get emitted to the user, however
+     request.shouldReportPartialResults = options.interimResults || !options.continuous
+ 
+-    if recognizer.supportsOnDeviceRecognition {
+-      request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
+-    }
++    request.requiresOnDeviceRecognition = options.requiresOnDeviceRecognition
+ 
+     if let taskHint = options.iosTaskHint {
+       request.taskHint = taskHint.sfSpeechRecognitionTaskHint
+@@ -744,7 +747,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+           // Emit "interrupted" error event
+           await self?.emitError(.audioSessionInterrupted)
+           // Force-stop the recognition task and emit the "end" event
+-          await self?.reset(andEmitEnd: true)
++          await self?.reset()
+         }
+       }
+     }
+@@ -767,15 +770,16 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     taskState: SFSpeechRecognitionTaskState?,
+     appState: UIApplication.State
+   ) {
+-    // We only care about route changes when the recognizer is active
+-    if taskState == .running || taskState == .starting {
++    // We only care about route changes when the recognizer is active. A stop may have landed
++    // since its state was read, and the engine mustn't come back after that.
++    if !stoppedListening && (taskState == .running || taskState == .starting) {
+       // App deactivation can emit a route change while the audio session is
+       // being torn down. In that case we should stop recognition instead of
+       // trying to reconnect the engine again.
+       guard appState == .active else {
+         emitError(.audioSessionInterrupted)
+         stopListening()
+-        reset(andEmitEnd: true)
++        reset()
+         return
+       }
+       guard !restartAudioEngineForRouteChange() else {
+@@ -783,7 +787,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+       }
+       emitError(.audioRouteChanged)
+       stopListening()
+-      reset(andEmitEnd: true)
++      reset()
+     }
+   }
+ 
+@@ -833,9 +837,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+   }
+ 
+   private func emitError(_ error: RecognizerError) {
+-    Task { @MainActor in
+-      self.errorHandler?(error)
+-    }
++    emit { self.errorHandler?(error) }
+   }
+ 
+   private static func calculatePower(buffer: AVAudioPCMBuffer) -> Float? {
+@@ -946,23 +948,12 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     let shouldEmitResult = receivedFinalResult || canEmitInterimResults || receivedFinalLikeResult
+ 
+     if let result: SFSpeechRecognitionResult, shouldEmitResult {
+-      Task { @MainActor in
+-        let taskState = await task?.state
+-        // Make sure the task is running before emitting the result
+-        if taskState != .none {
+-          resultHandler(result)
+-        }
+-      }
++      emit { resultHandler(result) }
+     }
+ 
+     if let error: Error {
+       // TODO: don't emit no-speech if there were already interim results
+-      Task { @MainActor in
+-        if await task != nil {
+-          // Don't emit any errors after the task has finished
+-          errorHandler(error)
+-        }
+-      }
++      emit { errorHandler(error) }
+     }
+ 
+     if receivedError || (receivedFinalLikeResult && !continuous && !isSourcedFromFile)
