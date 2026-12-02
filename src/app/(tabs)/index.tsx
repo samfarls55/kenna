@@ -100,7 +100,7 @@ export default function TodayScreen() {
       <Animated.View key={p.id} entering={FadeIn.duration(motion.base).delay(i * 50)} exiting={FadeOut.duration(motion.fast)} layout={settle}>
         <View style={[styles.entry, i === 0 && styles.first, !upNext && styles.faded]}>
           <Pressable
-            testID={`today-row-${p.id}`}
+            testID={`today-person-${p.id}`}
             onPress={() => router.push(`/person/${p.id}`)}
             accessibilityRole="button"
             accessibilityLabel={`${upNext ? `${i + 1}, ` : 'Coming up, '}${p.name}, ${last}`}
