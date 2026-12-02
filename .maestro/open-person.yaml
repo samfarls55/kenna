@@ -1,9 +1,7 @@
 # Today → scroll the feed → open a Person.
 appId: com.samfarls.kenna
-name: Open a person from Today
 ---
-- launchApp:
-    clearState: true
+- launchApp
 - extendedWaitUntil:
     visible:
       id: today-screen
