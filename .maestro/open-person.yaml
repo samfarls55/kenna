@@ -11,6 +11,8 @@ appId: com.samfarls.kenna
     element:
       id: today-person-maya
     direction: DOWN
+    # At the largest text size Maya's row is taller than the screen, so it is never 100% visible.
+    visibilityPercentage: 25
 - takeScreenshot: 02-today-maya-visible
 - tapOn:
     id: today-person-maya

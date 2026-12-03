@@ -5,14 +5,16 @@ import { Button } from '@/components/button';
 import { Photo } from '@/components/photo';
 import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
-import { callName, dayDate, dueText, metaLine, shortDate, standing } from '@/domain/people';
+import { callName, dayDate, dueText, metaParts, shortDate, standing } from '@/domain/people';
 import { useStore } from '@/store';
+import { useLargeText } from '@/theme';
 import { useCall } from '@/use-call';
 
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { people, conversations, today, snooze } = useStore();
   const call = useCall();
+  const big = useLargeText();
 
   const person = people.find((p) => p.id === id);
   if (!person) {
@@ -38,7 +40,8 @@ export default function PersonScreen() {
       </Text>
       <Text>{s.snoozed ? `Snoozed until ${dayDate(person.snoozedUntil!)}` : dueText(s.daysOver)}</Text>
       <Photo name={person.name} source={person.photo} size={76} />
-      <Text>{metaLine(person, s.last)}</Text>
+      {/* At accessibility text sizes each fact gets its own line instead of breaking mid-fact around the dots. */}
+      <Text>{metaParts(person, s.last).join(big ? '\n' : ' · ')}</Text>
       <Pressable
         onPress={() => router.push({ pathname: '/prior-context/[id]', params: { id: person.id } })}
         accessibilityRole="button"

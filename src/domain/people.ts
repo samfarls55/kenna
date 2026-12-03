@@ -126,13 +126,14 @@ export function shortDate(iso: string): string {
 }
 
 /**
- * "Friends · every 30 days · last talked Oct 2". The Rhythm and date parts hold
- * together with no-break spaces, so the line wraps at a " · " and never strands a date.
+ * ["Friends", "every 30 days", "last talked Oct 2"], joined with " · " on one line or one per line at
+ * large text sizes. The Rhythm and date parts hold together with no-break spaces, so a joined line
+ * wraps at a " · " and never strands a date.
  */
-export function metaLine(person: Person, last?: Conversation): string {
+export function metaParts(person: Person, last?: Conversation): string[] {
   const parts = [`every ${person.rhythmDays} days`];
   if (last) parts.push(`last talked ${shortDate(last.date)}`);
-  return [person.label, ...parts.map((part) => part.replaceAll(' ', ' '))].join(' · ');
+  return [person.label, ...parts.map((part) => part.replaceAll(' ', ' '))];
 }
 
 /** How a Person is addressed on buttons: the full name when short ("Coach Tom"), else the first name. */
